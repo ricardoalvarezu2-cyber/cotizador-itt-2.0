@@ -153,6 +153,14 @@ mark{background:var(--y);color:#141414;padding:0 1px}
 @media(max-width:700px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.rz{display:none}#tab{table-layout:auto}.trays{grid-template-columns:minmax(0,1fr)}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
 @media(prefers-reduced-motion:reduce){.tray{transition:none}}
+#companel{margin:10px 0}
+.comres{border:1px solid var(--line,#ddd);border-radius:6px;padding:10px 12px;background:var(--card,#fff)}
+.comres h3{margin:0 0 8px;font-size:15px}
+.comres .tblwrap{overflow-x:auto}
+.comres table{border-collapse:collapse;width:auto;min-width:50%}
+.comres th,.comres td{padding:5px 10px;border-bottom:1px solid var(--line,#eee);white-space:nowrap;font-size:13px}
+.comres td.num,.comres th.num{text-align:right}
+.comres .nota{margin:8px 0 0;font-size:12.5px;color:var(--mute,#666)}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -212,6 +220,7 @@ mark{background:var(--y);color:#141414;padding:0 1px}
   <div id="alerts"></div>
   <div class="tabs" role="tablist" id="tabs"></div>
   <div id="cotpanel" hidden></div>
+  <div id="companel" hidden></div>
   <div class="tools" id="tools"></div>
   <p class="count" id="count"></p>
   <div class="scroll tall"><table class="stack" id="tab"><thead></thead><tbody></tbody></table></div>
@@ -600,16 +609,53 @@ var Cruce = (function () {
       var cant = num(r[6]), imp = num(r[8]), usd = esUSD(r[9]), tc = num(r[10]) > 1 ? num(r[10]) : num(r[11]);
       var impUSD = usd ? imp : (tc > 1 ? imp / tc : null);
       return { nv: String(+r[0]), fecha: fISO(r[1]), cliente: r[2], ocCli: r[3], cod: r[4], desc: r[5], cant: cant, unitOrig: cant ? imp / cant : null, importe: imp, mon: r[9],
-        importeUSD: impUSD == null ? null : Math.round(impUSD * 100) / 100, entrega: fISO(r[12]), entregado: num(r[13]), formula: r[14] === '1', leyenda: r[15], item: r[16], vendedor: r[17] || '', remito: (remCli[r[18]] || []).join(', '), factura: (facCli[r[18]] || []).join(', ') };
+        importeUSD: impUSD == null ? null : Math.round(impUSD * 100) / 100, entrega: fISO(r[12]), entregado: num(r[13]), formula: r[14] === '1', leyenda: r[15], item: r[16], vendedor: r[17] || '', id: r[18], remito: (remCli[r[18]] || []).join(', '), factura: (facCli[r[18]] || []).join(', ') };
+    });
+    // comisiones (01-12-2026): % de la tabla del sistema por usuario y comisión calculada en cada comprobante. Las NC restan.
+    var pctTabla = {};
+    tsv(D.vco || '').forEach(function (r) { if (r[4] !== '' && r[4] != null) pctTabla[r[1]] = num(r[4]); });
+    var comis = tsv(D.cfa || '').map(function (r) {
+      var comp = r[2] || '', sg = /^NC/i.test(comp) ? -1 : 1, base = num(r[8]) * sg, com = num(r[10]) * sg, f = fISO(r[1]);
+      var pct = base ? Math.round(com / base * 10000) / 100 : null, pt = r[6] in pctTabla ? pctTabla[r[6]] : null;
+      return { fecha: f, mes: f ? f.toISOString().slice(0, 7) : '', comp: comp, tipoComp: sg < 0 ? 'Nota de crédito' : /^ND/i.test(comp) ? 'Nota de débito' : 'Factura', num: r[3], codCli: r[4], cliente: r[5], usuario: r[6] || '(sin vendedor)',
+        grupo: r[7], base: base, basePes: num(r[9]) * sg, com: com, comPes: num(r[11]) * sg, pct: pct, pctTabla: pt,
+        control: pt == null ? 'Usuario sin % en la tabla' : pct != null && Math.abs(pct - pt) > 0.01 ? 'Difiere de la tabla' : 'OK' };
+    });
+    var porNV = {}, comNV = [], vId = {};
+    ventas.forEach(function (v) {
+      vId[v.id] = v;
+      var n = porNV[v.nv];
+      if (!n) { n = porNV[v.nv] = { nv: v.nv, fecha: v.fecha, cliente: v.cliente, usuario: v.vendedor || '(sin vendedor)', venta: 0, sinUSD: 0, fact: 0, comF: 0, facturas: [] }; comNV.push(n); }
+      if (v.fecha && (!n.fecha || v.fecha < n.fecha)) n.fecha = v.fecha;
+      if (v.importeUSD != null) n.venta += v.importeUSD; else if (v.importe) n.sinUSD++;
+      if (v.factura && v.importeUSD != null) n.fact += v.importeUSD;  // facturado: renglones de la NV con factura
+    });
+    var cDe = {}; comis.forEach(function (c) { cDe[c.comp + '|' + (+c.num)] = c; });
+    var renDe = {}; tsv(D.fcl).forEach(function (r) { var k = r[1] + '|' + (+r[2]); (renDe[k] = renDe[k] || {})[r[0]] = 1; });
+    Object.keys(renDe).forEach(function (k) {
+      var c = cDe[k]; if (!c) return;
+      var pesos = {}, tot = 0;
+      Object.keys(renDe[k]).forEach(function (id) { var v = vId[id]; if (!v) return; var w = Math.abs(v.importe || 0) || 1; pesos[v.nv] = (pesos[v.nv] || 0) + w; tot += w; });
+      // una factura de varias NV se reparte según el importe de sus renglones
+      Object.keys(pesos).forEach(function (nv) { var n = porNV[nv], q = pesos[nv] / tot; n.comF += c.com * q; n.facturas.push(c.comp + ' ' + (+c.num)); c.nv = (c.nv ? c.nv + ', ' : '') + nv; });
+    });
+    comNV.forEach(function (n) {
+      n.pct = n.usuario in pctTabla ? pctTabla[n.usuario] : null;
+      n.comT = n.pct == null ? null : Math.round(n.venta * n.pct) / 100;
+      n.venta = Math.round(n.venta * 100) / 100; n.fact = Math.round(n.fact * 100) / 100; n.comF = Math.round(n.comF * 100) / 100;
+      n.pend = n.comT == null ? null : Math.round((n.comT - n.comF) * 100) / 100;
+      n.avance = n.venta ? Math.round(n.fact / n.venta * 1000) / 10 : null;
+      n.estado = !n.fact ? 'Sin facturar' : n.venta && n.fact < n.venta * 0.995 ? 'Facturada parcial' : 'Facturada';
+      n.mes = n.fecha ? n.fecha.toISOString().slice(0, 7) : '';
     });
     var tag = function (a) { a.forEach(function (x) { x.emp = emp; }); };
-    tag(sc); tag(ocs); tag(forms); tag(precios); tag(ventas);
-    return { sc: sc, ocs: ocs, formulas: forms, precios: precios, ventas: ventas };
+    tag(sc); tag(ocs); tag(forms); tag(precios); tag(ventas); tag(comis); tag(comNV);
+    return { sc: sc, ocs: ocs, formulas: forms, precios: precios, ventas: ventas, comisiones: comis, comNV: comNV };
   }
   function desdeERP(D) {
     var partes = D.emp && D.emp.length ? D.emp.map(function (e) { return desdeERP1(e, e.nombre); }) : [desdeERP1(D, '')];
-    var out = { sc: [], ocs: [], formulas: [], precios: [], ventas: [], fecha: D.fecha, desde: D.desde, empresas: D.emp ? D.emp.map(function (e) { return e.nombre; }) : [] };
-    partes.forEach(function (p) { ['sc', 'ocs', 'formulas', 'precios', 'ventas'].forEach(function (k) { out[k] = out[k].concat(p[k]); }); });
+    var out = { sc: [], ocs: [], formulas: [], precios: [], ventas: [], comisiones: [], comNV: [], fecha: D.fecha, desde: D.desde, empresas: D.emp ? D.emp.map(function (e) { return e.nombre; }) : [] };
+    partes.forEach(function (p) { ['sc', 'ocs', 'formulas', 'precios', 'ventas', 'comisiones', 'comNV'].forEach(function (k) { out[k] = out[k].concat(p[k] || []); }); });
     return out;
   }
   function _noUsar() {
@@ -720,7 +766,7 @@ if (typeof module !== 'undefined') module.exports = Cruce;
 <script>/*DATOS_ERP*/</script>
 <script>
 {
-  const st = { sc: null, oc: null, res: null, form: [], fx: null, soloProy: true, vista: 'art', f: { equ: {}, form: {}, art: {}, sol: {}, oc: {}, cot: {} }, tm: 0, sort: {}, w: {}, q: null };
+  const st = { sc: null, oc: null, res: null, form: [], fx: null, soloProy: true, vista: 'art', f: { equ: {}, form: {}, art: {}, sol: {}, oc: {}, cot: {}, com: {}, comnv: {} }, tm: 0, sort: {}, w: {}, q: null };
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   let dl = null;
@@ -872,6 +918,25 @@ if (typeof module !== 'undefined') module.exports = Cruce;
     }, { cot: vCot });
     if (V.equ) R.equ = V.equ;
     if (V.form) R.form = V.form;
+    if (st.comNV && st.comNV.length) R.comnv = { nombre: 'Comisiones por NV', rows: st.comNV,
+      cols: E1(n => n.emp).concat([['NV', n => n.nv, 'num'], ['Fecha NV', n => n.fecha, 'num'], ['Cliente', n => n.cliente, 'wide'], ['Usuario', n => n.usuario], ['% tabla', n => n.pct == null ? '' : $$(n.pct) + ' %', 'num'],
+        ['Venta US$ s/IVA', n => U(n.venta) + (n.sinUSD ? ' (+' + n.sinUSD + ' sin cotización)' : ''), 'num'], ['Comisión total', n => U(n.comT), 'num'],
+        ['Facturado US$', n => U(n.fact), 'num'], ['Avance', n => n.avance == null ? '' : $$(n.avance) + ' %', 'num'], ['Comisión facturada', n => U(n.comF), 'num'], ['Comisión por facturar', n => U(n.pend), 'num'],
+        ['Estado', n => n.estado, 'tag'], ['Facturas', n => n.facturas.join(', '), 'multi']]),
+      sel: E1(n => n.emp).concat([['Usuario', n => n.usuario], ['Estado', n => n.estado], ['Mes NV', n => n.mes], ['Cliente', n => n.cliente || '(sin dato)']]),
+      fecha: n => n.fecha,
+      excel: () => ({ enc: ['Empresa', 'NV', 'Fecha NV', 'Cliente', 'Usuario', '% tabla', 'Venta US$ s/IVA', 'Comisión total US$', 'Facturado US$', 'Avance %', 'Comisión facturada US$', 'Comisión por facturar US$', 'Estado', 'Facturas'],
+        filas: n => [n.emp || '', +n.nv, n.fecha, n.cliente, n.usuario, n.pct, n.venta, n.comT, n.fact, n.avance, n.comF, n.pend, n.estado, n.facturas.join(', ')],
+        anchos: [9, 7, 11, 32, 22, 8, 14, 14, 14, 9, 15, 15, 16, 30], color: [11] }) };
+    if (st.comis && st.comis.length) R.com = { nombre: 'Comisiones por factura', rows: st.comis,
+      cols: E1(c => c.emp).concat([['Fecha', c => c.fecha, 'num'], ['Comprobante', c => c.comp], ['Número', c => c.num, 'num'], ['NV', c => c.nv || ''], ['Cliente', c => c.cliente, 'wide'], ['Usuario', c => c.usuario],
+        ['% aplicado', c => c.pct == null ? '' : $$(c.pct) + ' %', 'num'], ['% tabla', c => c.pctTabla == null ? '' : $$(c.pctTabla) + ' %', 'num'],
+        ['Base US$ s/IVA', c => U(c.base), 'num'], ['Comisión US$', c => U(c.com), 'num'], ['Comisión $', c => '$ ' + $$(c.comPes), 'num'], ['Control', c => c.control, 'tag']]),
+      sel: E1(c => c.emp).concat([['Usuario', c => c.usuario], ['Mes', c => c.mes], ['Comprobante', c => c.tipoComp], ['Cliente', c => c.cliente || '(sin dato)'], ['Control', c => c.control]]),
+      fecha: c => c.fecha,
+      excel: () => ({ enc: ['Empresa', 'Fecha', 'Mes', 'Comprobante', 'Tipo', 'Número', 'NV', 'Cód. cliente', 'Cliente', 'Usuario', 'Grupo de comisión', '% aplicado', '% tabla', 'Base US$ s/IVA', 'Base $ s/IVA', 'Comisión US$', 'Comisión $', 'Control'],
+        filas: c => [c.emp || '', c.fecha, c.mes, c.comp, c.tipoComp, +c.num || c.num, c.nv || '', c.codCli, c.cliente, c.usuario, c.grupo, c.pct, c.pctTabla, c.base, c.basePes, c.com, c.comPes, c.control],
+        anchos: [9, 11, 8, 10, 14, 13, 9, 10, 34, 22, 16, 9, 9, 14, 16, 13, 15, 22], color: [15] }) };
     return R;
   }
   function pintarLista() {
@@ -893,6 +958,7 @@ if (typeof module !== 'undefined') module.exports = Cruce;
       '<button class="sec" id="limpiar">Limpiar filtros</button><button class="sec" id="anchos">Anchos automáticos</button><button id="bajarLista">Descargar lista filtrada</button>';
     pintarCabecera();
     $('cotpanel').hidden = st.vista !== 'cot'; if (st.vista === 'cot') pintarCot();
+    $('companel').hidden = st.vista !== 'com';
     pintarFilas();
   }
   const QKEY = 'cruceSCOC_cotizador_v1';
@@ -1066,16 +1132,29 @@ if (typeof module !== 'undefined') module.exports = Cruce;
       return true;
     }));
   }
+  // Comisiones: resumen por mes y usuario de lo que está filtrado (las NC ya vienen restando)
+  function pintarComRes(rows) {
+    const el = $('companel'); if (!el) return;
+    const us = [...new Set(rows.map(c => (c.emp ? c.emp + ' · ' : '') + c.usuario))].sort(), meses = {};
+    rows.forEach(c => { const k = (c.emp ? c.emp + ' · ' : '') + c.usuario, m = meses[c.mes] = meses[c.mes] || { tot: 0, totP: 0 }; m[k] = (m[k] || 0) + (c.com || 0); m.tot += c.com || 0; m.totP += c.comPes || 0; });
+    const ms = Object.keys(meses).sort().reverse(), mm = m => m.split('-').reverse().join('-');
+    if (!rows.length) { el.innerHTML = ''; return; }
+    el.innerHTML = '<div class="comres"><h3>Comisión por mes y usuario (US$, lo filtrado)</h3><div class="tblwrap"><table><thead><tr><th>Mes</th>' + us.map(u => '<th class="num">' + esc(u) + '</th>').join('') + '<th class="num">Total US$</th><th class="num">Total $</th></tr></thead><tbody>' +
+      ms.map(m => '<tr><td>' + mm(m) + '</td>' + us.map(u => '<td class="num">' + (meses[m][u] ? $$(meses[m][u]) : '') + '</td>').join('') + '<td class="num"><b>' + $$(meses[m].tot) + '</b></td><td class="num">' + $$(meses[m].totP) + '</td></tr>').join('') +
+      '<tr><td><b>Total</b></td>' + us.map(u => '<td class="num"><b>' + $$(ms.reduce((s, m) => s + (meses[m][u] || 0), 0)) + '</b></td>').join('') + '<td class="num"><b>' + $$(ms.reduce((s, m) => s + meses[m].tot, 0)) + '</b></td><td class="num"><b>' + $$(ms.reduce((s, m) => s + meses[m].totP, 0)) + '</b></td></tr></tbody></table></div>' +
+      '<p class="nota">Comisión que calcula el sistema al facturar. Las notas de crédito restan. Elegí uno o varios usuarios en el filtro «Usuario».</p></div>';
+  }
   function pintarFilas() {
     const v = st.V[st.vista], rows = filtradas(), f = st.f[st.vista];
+    if (st.vista === 'com') pintarComRes(rows);
     const words = norm(f.q || '').split(/\s+/).filter(Boolean);
     const hi = s => { let h = esc(s); if (!words.length) return h; const n = norm(h); let out = '', i = 0;
       const re = new RegExp(words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g'); let m;
       while ((m = re.exec(n)) && m[0]) { out += h.slice(i, m.index) + '<mark>' + h.slice(m.index, m.index + m[0].length) + '</mark>'; i = m.index + m[0].length; }
       return out + h.slice(i); };
     const max = 1000;
-    const sumU = st.vista === 'equ' ? rows.reduce((s, e) => s + (e.importeUSD || 0), 0) : st.vista === 'cot' ? 0 : st.vista === 'form' ? rows.reduce((s, a) => s + (a.costoUSD || 0), 0) : st.vista === 'art' ? rows.reduce((s, d) => s + (d.usd || 0), 0) : st.vista === 'sol' ? rows.reduce((s, x) => s + (x.usd || 0), 0) : rows.reduce((s, z) => s + (z.it.usd || 0), 0);
-    $('count').textContent = rows.length + ' de ' + v.rows.length + ' renglones' + (st.vista === 'equ' ? ' · Venta total s/IVA: ' + U(sumU) + ' · Costo materiales: ' + U(rows.reduce((s, e) => s + (e.costo || 0), 0)) : st.vista === 'cot' ? ' · artículos con precio (último costo pagado, sin IVA)' : ' · Total sin IVA: ' + U(sumU)) + (st.vista === 'art' ? ' (lo que tiene OC)' : '') + (rows.length > max ? ' (se muestran los primeros ' + max + '; el Excel trae todos)' : '');
+    const sumU = st.vista === 'equ' ? rows.reduce((s, e) => s + (e.importeUSD || 0), 0) : st.vista === 'com' ? rows.reduce((s, c) => s + (c.com || 0), 0) : st.vista === 'comnv' ? rows.reduce((s, n) => s + (n.comT || 0), 0) : st.vista === 'cot' ? 0 : st.vista === 'form' ? rows.reduce((s, a) => s + (a.costoUSD || 0), 0) : st.vista === 'art' ? rows.reduce((s, d) => s + (d.usd || 0), 0) : st.vista === 'sol' ? rows.reduce((s, x) => s + (x.usd || 0), 0) : rows.reduce((s, z) => s + (z.it.usd || 0), 0);
+    $('count').textContent = rows.length + ' de ' + v.rows.length + ' renglones' + (st.vista === 'comnv' ? ' · Venta: ' + U(rows.reduce((s, n) => s + (n.venta || 0), 0)) + ' · Comisión total: ' + U(sumU) + ' · Facturada: ' + U(rows.reduce((s, n) => s + (n.comF || 0), 0)) + ' · Por facturar: ' + U(rows.reduce((s, n) => s + (n.pend || 0), 0)) : st.vista === 'com' ? ' · Base: ' + U(rows.reduce((s, c) => s + (c.base || 0), 0)) + ' · Comisión: ' + U(sumU) + ' ($ ' + $$(rows.reduce((s, c) => s + (c.comPes || 0), 0)) + ')' : st.vista === 'equ' ? ' · Venta total s/IVA: ' + U(sumU) + ' · Costo materiales: ' + U(rows.reduce((s, e) => s + (e.costo || 0), 0)) : st.vista === 'cot' ? ' · artículos con precio (último costo pagado, sin IVA)' : ' · Total sin IVA: ' + U(sumU)) + (st.vista === 'art' ? ' (lo que tiene OC)' : '') + (rows.length > max ? ' (se muestran los primeros ' + max + '; el Excel trae todos)' : '');
     $('tab').tBodies[0].innerHTML = rows.slice(0, max).map(r => '<tr>' + v.cols.map(c => { const val = F(c[1](r));
       return '<td class="' + (c[2] === 'tag' || c[2] === 'btn' ? '' : (c[2] || '')) + '">' + (c[2] === 'btn' ? val : c[2] === 'tag' ? tag(val) : hi(val)) + '</td>'; }).join('') + '</tr>').join('') ||
       '<tr><td colspan="' + v.cols.length + '">Nada coincide con la búsqueda o los filtros.</td></tr>';
@@ -1111,7 +1190,7 @@ if (typeof module !== 'undefined') module.exports = Cruce;
   }
   if (window.DATOS_ERP) {
     const E = Cruce.desdeERP(window.DATOS_ERP);
-    st.sc = E.sc; st.oc = E.ocs; st.allForms = E.formulas; st.precios = E.precios; st.ventas = E.ventas; st.empresas = E.empresas || [];
+    st.sc = E.sc; st.oc = E.ocs; st.allForms = E.formulas; st.precios = E.precios; st.ventas = E.ventas; st.comis = E.comisiones || []; st.comNV = E.comNV || []; st.empresas = E.empresas || [];
     $('trays').hidden = true; $('erp').hidden = false; $('reset').style.display = 'none';
     document.querySelector('p.lead').textContent = 'Datos leídos directo del sistema (bases ' + ((E.empresas || []).join(' y ') || 'ITTSA') + '). Para actualizarlos, volvé a ejecutar ACTUALIZAR.bat.';
     $('erpinfo').innerHTML = 'Datos del sistema' + ((E.empresas || []).length ? ' (' + E.empresas.map(esc).join(' + ') + ')' : '') + ' al <b>' + esc(E.fecha) + '</b> · desde ' + esc(E.desde) + ' · ' + new Set(E.sc.map(x => (x.emp || '') + '|' + x.sol)).size + ' solicitudes, ' + E.ocs.length + ' órdenes' +
@@ -1187,7 +1266,7 @@ if (typeof module !== 'undefined') module.exports = Cruce;
   }
   $('btn').addEventListener('click', () => st.res && guardar(Cruce.excel(st.res, st.fx), 'Cruce SC-OC'));
   $('reset').addEventListener('click', () => {
-    st.sc = st.oc = st.res = st.fx = null; st.form = []; st.vista = 'art'; st.f = { equ: {}, form: {}, art: {}, sol: {}, oc: {}, cot: {} }; pintarForm();
+    st.sc = st.oc = st.res = st.fx = null; st.form = []; st.vista = 'art'; st.f = { equ: {}, form: {}, art: {}, sol: {}, oc: {}, cot: {}, com: {}, comnv: {} }; pintarForm();
     [1, 2].forEach(n => { $('t' + n).classList.remove('done', 'err'); $('f' + n).textContent = 'Arrastrá el archivo o tocá para elegirlo'; });
     procesar();
   });
