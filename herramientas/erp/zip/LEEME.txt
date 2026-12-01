@@ -12,7 +12,7 @@ COMO USAR
 
 Para que corra solo todos los dias: doble clic en PROGRAMAR_TAREA.bat (una sola vez) y elegir la hora.
    Corre con ACTUALIZAR.bat /auto: no pregunta nada, no abre el navegador y anota el resultado en actualizar.log.
-   La PC tiene que estar prendida y con la sesion iniciada a esa hora.
+   Si a esa hora la PC esta apagada, corre apenas la prendas e inicies sesion.
 
 Si no puede subir (sin token, sin Internet), abre la copia local "Cruce SC-OC (sistema).html".
 Si hay un error, copiar el texto de la ventana y mandarselo a Claude.

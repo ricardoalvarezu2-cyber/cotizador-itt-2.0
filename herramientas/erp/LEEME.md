@@ -6,7 +6,7 @@ Herramienta hecha por Matías y registrada en el repositorio el 26-11-2026. Lee 
 
 | Archivo | Qué hace |
 |---|---|
-| `PROGRAMAR_TAREA.bat` | (01-12-2026) Programa `ACTUALIZAR.bat /auto` una vez por día en el Programador de tareas de Windows (`schtasks`, tarea «Cotizador ITT - Actualizar ERP», hora a elección, 07:00 por defecto). Corre con el usuario de la PC cuando tiene la sesión iniciada, así ve `N:`. |
+| `PROGRAMAR_TAREA.bat` | (01-12-2026) Programa `ACTUALIZAR.bat /auto` una vez por día en el Programador de tareas de Windows (`Register-ScheduledTask`, tarea «Cotizador ITT - Actualizar ERP», hora a elección, 07:00 por defecto) con **StartWhenAvailable**: si a esa hora la PC está apagada, corre apenas se prende y se inicia sesión. Corre con el usuario de la PC cuando tiene la sesión iniciada, así ve `N:`. |
 | `ACTUALIZAR.bat` | Lo único que se ejecuta. Con `/auto` (modo automático): no pregunta nada (sin token o con errores de lectura no sube y deja la copia anterior), no abre el navegador ni espera a GitHub Pages, y anota todo en `actualizar.log`. Desbloquea los archivos de la carpeta y corre `cruce_erp.ps1` **como texto** (`[scriptblock]::Create`), pasándole la carpeta en `CRUCE_DIR`. Así Windows no muestra la "Advertencia de seguridad" de archivos bajados de Internet o en unidad de red (pasó en `N:` el 26-11-2026). |
 | `cruce_erp.ps1` | Baja la última plantilla del repositorio, se conecta a cada base, corre 6 consultas (solo `SELECT`), arma la página, sube todo a la rama `datos-erp` y abre la página de GitHub Pages. |
 | `plantilla.html` | La página. Lleva adentro xlsx-js-style 1.2.0-beta para leer y escribir Excel. Sin datos funciona en modo manual: se arrastran los reportes .xls del sistema. |
