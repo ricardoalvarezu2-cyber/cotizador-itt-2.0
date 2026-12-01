@@ -119,6 +119,7 @@ a.nvlink{color:var(--accent);font-weight:600;text-decoration:none} a.nvlink:hove
 <header><div class="wrap">
   <h1>Seguimiento de NV</h1>
   <span class="datos" id="datos">cargando datos del sistema…</span>
+  <button type="button" id="atras" title="Volver a la pantalla anterior" hidden>← Atrás</button>
   <nav aria-label="Secciones"><a href="#monitoreo" id="n-monitoreo">Monitoreo</a><a href="#informes" id="n-informes">Informes</a><a href="#chat" id="n-chat">Chat</a><a href="#config" id="n-config">Configuración</a></nav>
 </div></header>
 <main class="wrap" id="app"><div class="vacio">Cargando las NV, compras y fórmulas de ITT y Taval…</div></main>
@@ -276,7 +277,15 @@ a.nvlink{color:var(--accent);font-weight:600;text-decoration:none} a.nvlink:hove
     for (const v of VISTAS) { const a = $("#n-" + v); if (v === vista() || (v === "monitoreo" && vista() === "nv")) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
     ({ monitoreo: renderMon, informes: renderInf, chat: renderChat, config: renderCfg, nv: renderNV })[vista()]();
   }
-  window.addEventListener("hashchange", render);
+  // botón Atrás: pila propia de pantallas (dentro de claude.ai el «atrás» del navegador no siempre vuelve a la pantalla anterior)
+  const pila = []; let hashAnt = location.hash || "#monitoreo", volviendo = false;
+  const pintarAtras = () => { $("#atras").hidden = !pila.length; };
+  window.addEventListener("hashchange", () => {
+    const h = location.hash || "#monitoreo";
+    if (!volviendo && h !== hashAnt) { pila.push(hashAnt); if (pila.length > 50) pila.shift(); }
+    volviendo = false; hashAnt = h; pintarAtras(); render();
+  });
+  $("#atras").addEventListener("click", () => { if (!pila.length) return; volviendo = true; location.hash = pila.pop(); });
 
   // ---------------------------------------------------------------- Monitoreo
   const FILTROS = [["emp", "Empresa", n => n.emp], ["ven", "Vendedor", n => n.vendedor], ["cli", "Cliente", n => n.cliente || "(sin dato)"], ["ent", "Entrega", n => n.entrega]];
@@ -626,14 +635,15 @@ Formato: fechas DD-MM-AAAA; números con punto de miles y coma decimal (1.234,56
     const msgs = $("#msgs"); if (msgs.querySelector(".sug")) msgs.innerHTML = "";
     msgs.insertAdjacentHTML("beforeend", `<div class="msg u">${esc(q)}</div><div class="msg t" id="traza"></div><div class="msg a" id="resp">Pensando…</div>`);
     $("#enviar").disabled = true; $("#parar").hidden = false; S.ctl = new AbortController();
+    const t0 = Date.now(), reloj = setInterval(() => { if (resp.textContent.startsWith("Pensando")) resp.textContent = `Pensando… ${Math.round((Date.now() - t0) / 1000)} s (con consultas a los datos puede tardar hasta un minuto)`; }, 1000);
     const traza = $("#traza"), resp = $("#resp"), conTraza = HERR.map(h => ({ ...h, execute: (i, c) => { traza.textContent = "Consultando: " + h.name.replace(/_/g, " ") + "…"; return h.execute(i, c); } }));
     try {
       let hist = S.turnos.slice(-12); while (hist.length && hist[0].role !== "user") hist = hist.slice(1);
       const { text } = await S.sample([{ role: "user", content: REGLAS() }, { role: "assistant", content: "Entendido." }, ...hist], { tools: conTraza, cache: false, signal: S.ctl.signal, onText: ({ text }) => { resp.textContent = text; } });
       resp.textContent = text; S.turnos.push({ role: "assistant", content: text }); recordar();
       if (S.tts) resp.insertAdjacentHTML("afterend", btnVoz("msg" + (S.turnos.length - 1)));
-    } catch (e) { resp.textContent = (e.text ? e.text + "\n\n" : "") + (ERR[e.code] || "No se pudo responder (" + (e.code || "error") + ")."); S.turnos.pop(); }
-    finally { traza.remove(); resp.removeAttribute("id"); S.ocupado = false; $("#enviar").disabled = false; $("#parar").hidden = true; }
+    } catch (e) { resp.textContent = (e.text ? e.text + "\n\n" : "") + (ERR[e.code] || "No se pudo responder.") + `\n[código: ${e.code || "sin código"}${e.message ? " · " + String(e.message).slice(0, 200) : ""}]`; S.turnos.pop(); }
+    finally { clearInterval(reloj); traza.remove(); resp.removeAttribute("id"); S.ocupado = false; $("#enviar").disabled = false; $("#parar").hidden = true; }
   }
 
   if (!location.hash && S.ultimaVista && VISTAS.includes(S.ultimaVista) && S.ultimaVista !== "monitoreo") history.replaceState(null, "", "#" + S.ultimaVista);
