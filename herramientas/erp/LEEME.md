@@ -225,3 +225,7 @@ Antes de usar estos datos en el cotizador hay que resolver estas diferencias:
 - Planilla web: filtro «Tipo de SC» en Artículos pedidos y Solicitudes, «Tipo de OC» en Órdenes, y el número sale como «SCE n». Seguimiento de NV: los cambios dicen «SCE nueva», etc.
 - **Confirmado con la lectura del 01-12-2026:** en Taval, 133 renglones (58 solicitudes) son SCE, abreviatura «SCE», numeración aparte (694–751; las SC van por 16xxx). ITT no tiene SCE. Las OC de Taval son «OCp» (Orden de Compra) u «OCI» (Purchase Order, exterior). Pocas OC citan la SCE («SCE744»).
 - **Error corregido el mismo día:** las SC de Taval tienen 5 dígitos y el reconocimiento de «SC n» en los comentarios de las OC solo aceptaba 4 dígitos que empiezan con 2 (ITT). 111 OC de Taval no se vinculaban con su SC. Ahora acepta los dos formatos (planilla, `seguimiento.py` y página del seguimiento).
+
+## Comisiones (01-12-2026, pedido de Ricardo)
+- Lecturas opcionales nuevas: `vendedores_comision.tsv` (Vendedor + VendedorComision + GrupoComision: porcentaje por vendedor y grupo de comisión, con asociados) y `comisiones_facturas.tsv` (ClienteTransaComiGrupo + ClienteTransaccion: comisión calculada en cada comprobante, desde la fecha de ventas). También van en `datos.js` (`vco`, `cfa`) para la página.
+- En el sistema la comisión figura también en el nombre del vendedor («Ricardo Alvarez 1.5»). Ricardo dice que tiene tres usuarios: 0%, 0,5% y 1,5%. Pendiente: verificarlo contra la tabla con la primera lectura y armar la pestaña de seguimiento de comisiones.

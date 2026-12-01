@@ -55,6 +55,8 @@ $BLOQUES = [ordered]@{
   vt  = @{ arch = 'ventas_nv.tsv';      enc = 'N_NV','Fecha','Cliente','OC_cliente','Codigo','Descripcion','Cantidad','Precio','Importe','Moneda','Cotiz_renglon','Cotiz_cabecera','Entrega','Entregado','Tiene_formula','Leyenda','Item','Vendedor','Id_renglon' }
   rcl = @{ arch = 'remitos_clientes.tsv';  enc = 'Id_renglon_NV','N_remito','Fecha' }
   fcl = @{ arch = 'facturas_clientes.tsv'; enc = 'Id_renglon_NV','Comprobante','Numero','Fecha' }
+  vco = @{ arch = 'vendedores_comision.tsv'; enc = 'Cod_vendedor','Vendedor','Activo','Grupo_comision','Comision_vta','Asociado1','Comision_aso1','Asociado2','Comision_aso2' }
+  cfa = @{ arch = 'comisiones_facturas.tsv'; enc = 'Id_comprobante','Fecha','Comprobante','Numero','Cod_cliente','Cliente','Vendedor','Grupo_comision','Base','Base_pesos','Comision','Comision_pesos','Moneda_oper','Cotizacion' }
   es  = @{ arch = 'esquema.tsv';        enc = 'Tabla','Columna','Tipo','Orden' }
   fl  = @{ arch = 'formulas.tsv';       enc = 'Producto','Desc_producto','Nivel','Etapa','Componente','Desc_componente','Unidad','Cant_por_unidad','Tipo_SE_MP','Proceso','Ruta' }
 }
@@ -288,6 +290,33 @@ WHERE COALESCE(m.Regis_PedCliDet, rd.Regis_PedCliDet) IS NOT NULL AND ct.Fecha_C
 "@
   $fcl = Leer 'facturas a clientes' $qFc $true
 
+  # Comisiones (01-12-2026, pedido de Ricardo): porcentaje de cada vendedor por grupo y comision calculada en cada comprobante. Opcionales.
+  $qVc = @"
+SELECT v.CodigVendedor, v.NombreVendedor, v.SenActivoVendedor, g.DescrGrupoComi, vc.ComisionVta,
+ a1.NombreVendedor, vc.ComisionVtaAso1, a2.NombreVendedor, vc.ComisionVtaAso2
+FROM Vendedor v
+LEFT JOIN VendedorComision vc ON vc.Regis_Ven = v.Regis_Ven
+LEFT JOIN GrupoComision g ON g.Regis_GrupoComi = vc.Regis_GrupoComi
+LEFT JOIN Vendedor a1 ON a1.Regis_Ven = vc.Regis_VenAso1
+LEFT JOIN Vendedor a2 ON a2.Regis_Ven = vc.Regis_VenAso2
+ORDER BY v.NombreVendedor, g.DescrGrupoComi
+"@
+  $vco = Leer 'comisiones de vendedores' $qVc $true
+  $qCf = @"
+SELECT ct.Regis_CliTra, ct.Fecha_CliTra, LTRIM(ISNULL(co.Abreviatura, '') + ' ' + ISNULL(co.Letra, '')), CAST(ct.NroComprob_CliTra AS bigint),
+ cl.CodigoCli, cl.RazonSocialCli, v.NombreVendedor, g.DescrGrupoComi, tc.BaseCalcu_TraComi, tc.BaseCalcuPes_TraComi,
+ tc.Importe_TraComi, tc.ImportePes_TraComi, ct.MdaOper_CliTra, ct.CotizMda2_CliTra
+FROM ClienteTransaComiGrupo tc
+JOIN ClienteTransaccion ct ON ct.Regis_CliTra = tc.Regis_CliTra
+LEFT JOIN Comprobante co ON co.Regis_Com = ct.Regis_Com
+LEFT JOIN Cliente cl ON cl.Regis_Cli = ct.Regis_Cli
+LEFT JOIN Vendedor v ON v.Regis_Ven = tc.Regis_Ven
+LEFT JOIN GrupoComision g ON g.Regis_GrupoComi = tc.Regis_GrupoComi
+WHERE ct.Fecha_CliTra >= '$desdeVentasSQL'
+ORDER BY ct.Fecha_CliTra, ct.Regis_CliTra
+"@
+  $cfa = Leer 'comisiones por comprobante' $qCf $true
+
   # Estructura de la base (tablas y columnas): la usa Claude para armar consultas nuevas sin adivinar nombres. Opcional.
   $qEs = @"
 SELECT c.TABLE_NAME, c.COLUMN_NAME, c.DATA_TYPE, c.ORDINAL_POSITION
@@ -299,7 +328,7 @@ ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION
   $es = Leer 'estructura de la base (tablas y columnas)' $qEs $true
 
   $script:cn.Close()
-  return @{ nombre = $emp.nombre; sc = $sc; oc = $oc; rem = $rem; pr = $pr; vt = $vt; fl = $fl; es = $es; rcl = $rcl; fcl = $fcl }
+  return @{ nombre = $emp.nombre; sc = $sc; oc = $oc; rem = $rem; pr = $pr; vt = $vt; fl = $fl; es = $es; rcl = $rcl; fcl = $fcl; vco = $vco; cfa = $cfa }
 }
 
 try {
