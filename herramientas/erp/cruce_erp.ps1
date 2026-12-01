@@ -57,6 +57,7 @@ $BLOQUES = [ordered]@{
   fcl = @{ arch = 'facturas_clientes.tsv'; enc = 'Id_renglon_NV','Comprobante','Numero','Fecha' }
   vco = @{ arch = 'vendedores_comision.tsv'; enc = 'Cod_vendedor','Vendedor','Activo','Grupo_comision','Comision_vta','Asociado1','Comision_aso1','Asociado2','Comision_aso2' }
   cfa = @{ arch = 'comisiones_facturas.tsv'; enc = 'Id_comprobante','Fecha','Comprobante','Numero','Cod_cliente','Cliente','Vendedor','Grupo_comision','Base','Base_pesos','Comision','Comision_pesos','Moneda_oper','Cotizacion' }
+  cob = @{ arch = 'cobros_facturas.tsv'; enc = 'Id_comprobante','Total_pesos','Total_mda1','Total_mda2','Cobrado_pesos','Cobrado_mda1','Cobrado_mda2','Ultimo_cobro' }
   es  = @{ arch = 'esquema.tsv';        enc = 'Tabla','Columna','Tipo','Orden' }
   fl  = @{ arch = 'formulas.tsv';       enc = 'Producto','Desc_producto','Nivel','Etapa','Componente','Desc_componente','Unidad','Cant_por_unidad','Tipo_SE_MP','Proceso','Ruta' }
 }
@@ -316,6 +317,20 @@ WHERE ct.Fecha_CliTra >= '$desdeVentasSQL'
 ORDER BY ct.Fecha_CliTra, ct.Regis_CliTra
 "@
   $cfa = Leer 'comisiones por comprobante' $qCf $true
+  # Cobro de cada comprobante con comision: total de sus vencimientos y lo imputado por recibos (01-12-2026). Opcional.
+  $qCo = @"
+SELECT t.Regis_CliTra,
+ (SELECT SUM(v.ImportePes_CliVto) FROM ClienteVtoTransa v WHERE v.Regis_CliTra = t.Regis_CliTra),
+ (SELECT SUM(v.ImporteMda1_CliVto) FROM ClienteVtoTransa v WHERE v.Regis_CliTra = t.Regis_CliTra),
+ (SELECT SUM(v.ImporteMda2_CliVto) FROM ClienteVtoTransa v WHERE v.Regis_CliTra = t.Regis_CliTra),
+ (SELECT SUM(i.ImportePes_ImpuCli) FROM ClienteImputacion i WHERE i.RegTraFC_ImpuCli = t.Regis_CliTra),
+ (SELECT SUM(i.ImporteMda1_ImpuCli) FROM ClienteImputacion i WHERE i.RegTraFC_ImpuCli = t.Regis_CliTra),
+ (SELECT SUM(i.ImporteMda2_ImpuCli) FROM ClienteImputacion i WHERE i.RegTraFC_ImpuCli = t.Regis_CliTra),
+ (SELECT MAX(i.Fecha_ImpuCli) FROM ClienteImputacion i WHERE i.RegTraFC_ImpuCli = t.Regis_CliTra)
+FROM (SELECT DISTINCT tc.Regis_CliTra FROM ClienteTransaComiGrupo tc JOIN ClienteTransaccion ct ON ct.Regis_CliTra = tc.Regis_CliTra
+      WHERE ct.Fecha_CliTra >= '$desdeVentasSQL') t
+"@
+  $cob = Leer 'cobros de comprobantes con comision' $qCo $true
 
   # Estructura de la base (tablas y columnas): la usa Claude para armar consultas nuevas sin adivinar nombres. Opcional.
   $qEs = @"
@@ -328,7 +343,7 @@ ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION
   $es = Leer 'estructura de la base (tablas y columnas)' $qEs $true
 
   $script:cn.Close()
-  return @{ nombre = $emp.nombre; sc = $sc; oc = $oc; rem = $rem; pr = $pr; vt = $vt; fl = $fl; es = $es; rcl = $rcl; fcl = $fcl; vco = $vco; cfa = $cfa }
+  return @{ nombre = $emp.nombre; sc = $sc; oc = $oc; rem = $rem; pr = $pr; vt = $vt; fl = $fl; es = $es; rcl = $rcl; fcl = $fcl; vco = $vco; cfa = $cfa; cob = $cob }
 }
 
 try {
@@ -340,7 +355,7 @@ try {
   $J = { param($s) [System.Web.HttpUtility]::JavaScriptStringEncode($s) }
   $partes = @()
   foreach ($d in $datosEmp) {
-    $partes += ('{nombre: "' + (& $J $d.nombre) + '", sc: "' + (& $J $d.sc) + '", oc: "' + (& $J $d.oc) + '", rem: "' + (& $J $d.rem) + '", pr: "' + (& $J $d.pr) + '", vt: "' + (& $J $d.vt) + '", fl: "' + (& $J $d.fl) + '", rcl: "' + (& $J $d.rcl) + '", fcl: "' + (& $J $d.fcl) + '", vco: "' + (& $J $d.vco) + '", cfa: "' + (& $J $d.cfa) + '"}')
+    $partes += ('{nombre: "' + (& $J $d.nombre) + '", sc: "' + (& $J $d.sc) + '", oc: "' + (& $J $d.oc) + '", rem: "' + (& $J $d.rem) + '", pr: "' + (& $J $d.pr) + '", vt: "' + (& $J $d.vt) + '", fl: "' + (& $J $d.fl) + '", rcl: "' + (& $J $d.rcl) + '", fcl: "' + (& $J $d.fcl) + '", vco: "' + (& $J $d.vco) + '", cfa: "' + (& $J $d.cfa) + '", cob: "' + (& $J $d.cob) + '"}')
   }
   $datos = 'window.DATOS_ERP = {' +
     'fecha: "' + (& $J (Get-Date).ToString('dd/MM/yyyy HH:mm')) + '", ' +
