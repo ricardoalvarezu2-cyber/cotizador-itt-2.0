@@ -4,6 +4,8 @@ Pedido de Matías (05-11-2026): todos los días hábiles a la mañana, revisar s
 https://drive.google.com/drive/folders/1gCEHg1TNIoa5UVKoa4x7AM8buw3Yjyck (ID `1gCEHg1TNIoa5UVKoa4x7AM8buw3Yjyck`,
 dueño ricardoalvarezu2@gmail.com) y cargarla al cotizador. Nunca se envía nada a nadie: solo se carga al repositorio.
 
+**Tarea programada (01-12-2026):** `trig_01PTYMzNoypA4KZcq9ozJrCR` «Drive de precios: carga diaria al cotizador», todos los días 07:43 (Buenos Aires), sesión nueva sobre el repositorio de Ricardo. Se creó **sin el conector de Google Drive** (esta organización no deja asignarlo desde una sesión): hasta que se le agregue en claude.ai (tareas programadas → editar → conectores → Google Drive), cada corrida termina en «sin acceso al conector». Si existe una tarea vieja de Drive sobre el repo de tvmaty, borrarla para que no corran dos.
+
 ## Pasos
 1. Trabajar sobre `main` del repositorio `ricardoalvarezu2-cyber/cotizador-itt-2.0` (`git pull`). Leer `CLAUDE.md` y `conocimiento/estado_y_pendientes.md`.
 2. Listar la carpeta con el conector de Google Drive (`search_files`, query `parentId = '1gCEHg1TNIoa5UVKoa4x7AM8buw3Yjyck'`,
