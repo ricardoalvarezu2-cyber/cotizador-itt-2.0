@@ -27,8 +27,8 @@
 - **Manda el repositorio. La biblioteca (catálogo y antecedentes) se alimenta solo con el botón "Pasar al repositorio y a la biblioteca"** de la página (Matías, 29-10-2026): pasa esa versión al repositorio y la suma a `biblioteca_cotizaciones/`; si no está revisada o aprobada, la página avisa y pide confirmación; si se vuelve a incorporar, la última versión reemplaza a la anterior. Ninguna cotización entra sola (ni borradores ni las del repositorio).
 - No hay a quién consultar las planillas viejas (Javier Elejondo ya no está en la empresa): ante dudas, tomar el criterio con más sentido técnico y dejarlo documentado.
 
-## Repositorio preferido (26-11-2026)
-- **El repositorio preferido es `ricardoalvarezu2-cyber/cotizador-itt-2.0`** (Matías, 26-11-2026). `tvmaty2186/cotizador-itt` es la versión anterior; el 26-11-2026 quedaron iguales (mismas ramas, mismos archivos, `main` en el mismo commit). Trabajar y subir a `main` en el de Ricardo; si la sesión tiene los dos, mantener `main` igual en ambos.
+## Repositorio (01-12-2026)
+- **El único repositorio es `ricardoalvarezu2-cyber/cotizador-itt-2.0`** (Matías, 01-12-2026). `tvmaty2186/cotizador-itt` quedó **desconectado y obsoleto** desde el 01-12-2026: se igualó por última vez ese día (incluidos los 3 commits de la tarea semanal y del Drive del 27 y 30-11 que solo estaban ahí) y no se vuelve a sincronizar. Todo se trabaja y se sube a `main` del de Ricardo; el chat de la página del cotizador (`web/src/asistente.js`) y las tareas abren sus sesiones sobre ese repositorio.
 - **El de Ricardo es público, por decisión de Matías (26-11-2026), y recibe igual la rama `datos-erp`** con los datos del ERP de ITT y Taval, que quedan visibles para cualquiera. Fue advertido del riesgo; no volver a plantearlo salvo que él lo pregunte.
 
 ## Ubicación de los originales

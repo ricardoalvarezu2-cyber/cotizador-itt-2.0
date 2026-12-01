@@ -5,7 +5,7 @@ https://drive.google.com/drive/folders/1gCEHg1TNIoa5UVKoa4x7AM8buw3Yjyck (ID `1g
 dueño ricardoalvarezu2@gmail.com) y cargarla al cotizador. Nunca se envía nada a nadie: solo se carga al repositorio.
 
 ## Pasos
-1. Trabajar sobre `main` del repositorio `tvmaty2186/cotizador-itt` (`git pull`). Leer `CLAUDE.md` y `conocimiento/estado_y_pendientes.md`.
+1. Trabajar sobre `main` del repositorio `ricardoalvarezu2-cyber/cotizador-itt-2.0` (`git pull`). Leer `CLAUDE.md` y `conocimiento/estado_y_pendientes.md`.
 2. Listar la carpeta con el conector de Google Drive (`search_files`, query `parentId = '1gCEHg1TNIoa5UVKoa4x7AM8buw3Yjyck'`,
    paginar hasta el final; incluir subcarpetas).
 3. Comparar con `fuentes_originales/listas_vendedor/drive_procesados.csv` por `drive_id` y `modificado_drive`.

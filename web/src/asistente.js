@@ -136,7 +136,7 @@ const Asistente = (() => {
   // como un chat flotante; claude.ai no se puede mostrar dentro de la página. "Chat nuevo" crea una sesión limpia con el
   // repositorio (create_session) y la abre en la misma ventana. Las sesiones que crea la página quedan en la colección
   // "chats" y se archivan solas tras unos días sin uso (config/claude_code.dias_chat, por defecto 2); se pueden recuperar.
-  const ENTORNO = "env_01XxXedU9fMy5bmisDSk6jJm", REPO = "https://github.com/tvmaty2186/cotizador-itt", ETIQUETA = "cotizador-itt-chat";
+  const ENTORNO = "env_01XxXedU9fMy5bmisDSk6jJm", REPO = "https://github.com/ricardoalvarezu2-cyber/cotizador-itt-2.0", ETIQUETA = "cotizador-itt-chat";
   let diasChat = 2, modelo = "";
   function armarChat() {
     const btn = document.getElementById("btn-chat"), nuevo = document.getElementById("btn-chat-nuevo");
