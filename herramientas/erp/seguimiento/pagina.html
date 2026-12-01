@@ -226,6 +226,28 @@ mark{background:var(--warn-soft);color:inherit;padding:0 1px;border-radius:2px}
       if (vista() === "informes") render();
     }, () => {});
   } else estadoGuardado = "Esta vista no puede guardar: abrí la página desde claude.ai para guardar qué NV seguís.";
+  // ---------------------------------------------------------------- recordar cada pantalla (base de la página + copia en el navegador)
+  const PREF = "seguimiento/vista", PREF_LS = "seguimiento_vista_v1";
+  function aplicarPref(x) {
+    if (!x) return;
+    if (x.f) S.f = { ...S.f, ...x.f, emp: x.f.emp || [], ven: x.f.ven || [], cli: x.f.cli || [], ent: x.f.ent || [] };
+    if (typeof x.qinf === "string") S.qinf = x.qinf;
+    if (Array.isArray(x.abiertas)) S.abiertas = new Set(x.abiertas);
+    if (x.infSel) S.infSel = x.infSel;
+    if (Array.isArray(x.turnos)) S.turnos = x.turnos;
+    S.ultimaVista = x.vista;
+  }
+  try { aplicarPref(JSON.parse(localStorage.getItem(PREF_LS) || "null")); } catch (e) { /* sin almacenamiento del navegador */ }
+  if (S.db) { try { const v = await S.db.doc(PREF).get(); if (v.exists) aplicarPref(v.data()); } catch (e) { /* sigue con lo del navegador */ } }
+  let prefT = null;
+  function recordar() {
+    clearTimeout(prefT);
+    prefT = setTimeout(() => {
+      const x = { f: S.f, qinf: S.qinf || "", abiertas: [...S.abiertas].slice(-30), infSel: S.infSel || "", turnos: S.turnos.slice(-20), vista: vista(), actualizado: new Date().toISOString() };
+      try { localStorage.setItem(PREF_LS, JSON.stringify(x)); } catch (e) { /* sin almacenamiento */ }
+      if (S.db) S.db.doc(PREF).set(x).catch(() => {});
+    }, 800);
+  }
   function guardar() {
     if (!S.db) return;
     clearTimeout(guardadoT); marcar("Guardando…");
@@ -240,6 +262,7 @@ mark{background:var(--warn-soft);color:inherit;padding:0 1px;border-radius:2px}
   const VISTAS = ["monitoreo", "informes", "chat", "config"];
   const vista = () => VISTAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "monitoreo";
   function render() {
+    recordar();
     for (const v of VISTAS) { const a = $("#n-" + v); if (v === vista()) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
     ({ monitoreo: renderMon, informes: renderInf, chat: renderChat, config: renderCfg })[vista()]();
   }
@@ -277,6 +300,7 @@ mark{background:var(--warn-soft);color:inherit;padding:0 1px;border-radius:2px}
     pintarTabla();
   }
   function pintarTabla() {
+    recordar();
     const rows = filtradas(), muestra = rows.slice(0, 400);
     $("#cuenta").textContent = `${rows.length} NV${rows.length > muestra.length ? ` (se muestran ${muestra.length}: filtrá para ver el resto)` : ""} · ${rows.filter(n => S.seguidas.has(n.clave)).length} seguidas`;
     if (!rows.length) { $("#tabla").innerHTML = `<div class="vacio">Ninguna NV con esos filtros.</div>`; return; }
@@ -333,7 +357,7 @@ mark{background:var(--warn-soft);color:inherit;padding:0 1px;border-radius:2px}
     else if (b.dataset.sug) { $("#preg").value = b.dataset.sug; preguntar(); }
     else if (b.id === "enviar") preguntar();
     else if (b.id === "parar") S.ctl?.abort();
-    else if (b.id === "limpiarChat") { S.turnos = []; renderChat(); }
+    else if (b.id === "limpiarChat") { S.turnos = []; recordar(); renderChat(); }
   });
   document.addEventListener("click", e => { document.querySelectorAll(".ms details[open]").forEach(d => { if (!d.contains(e.target)) { d.open = false; repintarFiltros(); } }); });
   document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll(".ms details[open]").forEach(d => { d.open = false; d.querySelector("summary").focus(); }); });
@@ -353,6 +377,7 @@ mark{background:var(--warn-soft);color:inherit;padding:0 1px;border-radius:2px}
     pintarInf(sel);
   }
   function pintarInf(sel) {
+    recordar();
     const q = norm(S.qinf || "").split(/\s+/).filter(Boolean), pasa = t => q.every(w => norm(t).includes(w));
     const marca = t => { let h = esc(t); for (const w of q) { const ws = esc(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); h = h.replace(new RegExp("(" + ws + ")", "gi"), "<mark>$1</mark>"); } return h; };
     const pN = n => n === "atencion" ? '<span class="pill p-warn">Mirar hoy</span>' : '<span class="pill p-info">Novedad</span>';
@@ -536,12 +561,13 @@ Formato: fechas DD-MM-AAAA; números con punto de miles y coma decimal (1.234,56
     try {
       let hist = S.turnos.slice(-12); while (hist.length && hist[0].role !== "user") hist = hist.slice(1);
       const { text } = await S.sample([{ role: "user", content: REGLAS() }, { role: "assistant", content: "Entendido." }, ...hist], { tools: conTraza, cache: false, signal: S.ctl.signal, onText: ({ text }) => { resp.textContent = text; } });
-      resp.textContent = text; S.turnos.push({ role: "assistant", content: text });
+      resp.textContent = text; S.turnos.push({ role: "assistant", content: text }); recordar();
       if (S.tts) resp.insertAdjacentHTML("afterend", btnVoz("msg" + (S.turnos.length - 1)));
     } catch (e) { resp.textContent = (e.text ? e.text + "\n\n" : "") + (ERR[e.code] || "No se pudo responder (" + (e.code || "error") + ")."); S.turnos.pop(); }
     finally { traza.remove(); resp.removeAttribute("id"); S.ocupado = false; $("#enviar").disabled = false; $("#parar").hidden = true; }
   }
 
+  if (!location.hash && S.ultimaVista && VISTAS.includes(S.ultimaVista) && S.ultimaVista !== "monitoreo") history.replaceState(null, "", "#" + S.ultimaVista);
   // dictado: el micrófono escribe en la caja de la pregunta (start() tiene que llamarse en el mismo clic, sin esperar nada antes)
   if (S.dict) {
     let base = "";
