@@ -129,6 +129,21 @@ footer{color:var(--mute);font-size:14px}
 .tools input[type=search]{width:min(340px,100%);max-width:none}
 .tools input:focus-visible,.tools select:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
 .tools .q{flex:1 1 260px}
+/* filtros de selección múltiple (01-12-2026) */
+.ms{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mute);position:relative}
+.ms details{position:relative}
+.ms summary{list-style:none;min-height:44px;display:flex;align-items:center;padding:0 30px 0 10px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);font-size:16px;min-width:140px;max-width:260px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}
+.ms summary::-webkit-details-marker{display:none}
+.ms summary::after{content:'\25BE';position:absolute;right:10px;color:var(--mute)}
+.ms summary.on{border-color:var(--ink);font-weight:500}
+.ms summary:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.mspop{position:absolute;z-index:30;top:calc(100% + 4px);left:0;background:var(--bg);border:1px solid var(--ink);border-radius:6px;padding:8px;width:max-content;min-width:240px;max-width:min(420px,90vw);box-shadow:0 6px 24px rgba(0,0,0,.18)}
+.tools .mspop input.msq{width:100%;max-width:none;min-height:38px}
+.msbar{display:flex;gap:6px;margin:6px 0}
+.tools .msbar button{min-height:34px;font-size:13px;padding:0 10px}
+.mslist{max-height:300px;overflow:auto;display:flex;flex-direction:column}
+.tools .mslist label{flex-direction:row;gap:8px;align-items:center;font-size:15px;color:var(--ink);padding:6px 4px;min-height:36px;cursor:pointer}
+.tools .mslist input{min-height:0;width:18px;height:18px;padding:0;flex:none}
 .tools button{font-size:15px;min-height:44px;padding:0 16px}
 .count{font-size:14px;color:var(--mute);margin:0 0 8px}
 .scroll.tall{max-height:70vh;overflow:auto}
@@ -860,7 +875,11 @@ if (typeof module !== 'undefined') module.exports = Cruce;
     const opciones = (fn, multi) => [...new Set(multi ? [].concat(...v.rows.map(r => String(fn(r)).split(', '))).filter(Boolean) : v.rows.map(fn).map(String))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
     const so = st.sort[st.vista];
     $('tools').innerHTML = '<label class="q">Buscar en todo<input type="search" data-k="q" placeholder="Código, descripción, OC, proveedor, comentario…" value="' + esc(f.q || '') + '"></label>' +
-      v.sel.map((s, i) => '<label>' + s[0] + '<select data-k="s' + i + '"><option value="">Todos</option>' + opciones(s[1], s[2] === 'multi').map(o => '<option' + (f['s' + i] === o ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select></label>').join('') +
+      v.sel.map((s, i) => { const k = 's' + i, sel = [].concat(f[k] || []).filter(x => x !== ''), ops = opciones(s[1], s[2] === 'multi');
+        return '<div class="ms"><span>' + s[0] + '</span><details data-ms="' + k + '"><summary' + (sel.length ? ' class="on"' : '') + '>' + esc(msResumen(sel)) + '</summary><div class="mspop">' +
+          (ops.length > 8 ? '<input type="search" class="msq" placeholder="Buscar en la lista…" aria-label="Buscar en ' + esc(s[0]) + '">' : '') +
+          '<div class="msbar"><button type="button" class="sec" data-msall="' + k + '">Marcar visibles</button><button type="button" class="sec" data-msnone="' + k + '">Ninguno (todos)</button></div><div class="mslist">' +
+          ops.map(o => '<label><input type="checkbox" data-msk="' + k + '" value="' + esc(o) + '"' + (sel.includes(o) ? ' checked' : '') + '>' + esc(o) + '</label>').join('') + '</div></div></details></div>'; }).join('') +
       (v.fecha ? '<label>Desde<input type="date" data-k="d1" value="' + (f.d1 || '') + '"></label><label>Hasta<input type="date" data-k="d2" value="' + (f.d2 || '') + '"></label>' : '') +
       (st.vista === 'form' ? '<label>Ver<select id="porForm"><option value="0"' + (st.porForm ? '' : ' selected') + '>Sumado (todas juntas)</option><option value="1"' + (st.porForm ? ' selected' : '') + '>Por fórmula</option></select></label>' : '') +
       (st.vista === 'form' ? '<label class="chk"><input type="checkbox" id="soloProy"' + (st.soloProy ? ' checked' : '') + '>Solo SC del mismo proyecto (NV ' + esc([...new Set(st.form.map(x => x.nv).filter(Boolean))].join(', ') || '?') + ')</label>' : '') +
@@ -1034,7 +1053,8 @@ if (typeof module !== 'undefined') module.exports = Cruce;
     const words = norm(f.q || '').split(/\s+/).filter(Boolean);
     const d1 = f.d1 ? Date.parse(f.d1) : null, d2 = f.d2 ? Date.parse(f.d2) : null;
     return ordenar(v.rows.filter(r => {
-      for (let i = 0; i < v.sel.length; i++) if (f['s' + i]) { const val = String(v.sel[i][1](r)); if (v.sel[i][2] === 'multi' ? !val.split(', ').includes(f['s' + i]) : val !== f['s' + i]) return false; }
+      for (let i = 0; i < v.sel.length; i++) { const sv = [].concat(f['s' + i] || []).filter(x => x !== ''); if (!sv.length) continue;
+        const val = String(v.sel[i][1](r)), vals = v.sel[i][2] === 'multi' ? val.split(', ') : [val]; if (!vals.some(x => sv.includes(x))) return false; }
       const fe = v.fecha ? v.fecha(r) : null; if (v.fecha && (d1 || d2) && !(fe instanceof Date)) return false;
       if (v.fecha && d1 && +fe < d1) return false; if (v.fecha && d2 && +fe > d2) return false;
       if (words.length) { const t = norm(v.cols.filter(c => c[2] !== 'btn').map(c => F(c[1](r))).join(' ')); if (!words.every(w => t.includes(w))) return false; }
@@ -1080,7 +1100,7 @@ if (typeof module !== 'undefined') module.exports = Cruce;
     setTimeout(() => {
       if (!st.V || !st.V.form) return;
       const i = st.V.form.sel.findIndex(s => s[0] === 'Fórmula');
-      st.f.form = {}; st.f.form['s' + i] = cod; pintarLista();
+      st.f.form = {}; st.f.form['s' + i] = [cod]; pintarLista();
       $('tabs').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     }, 260);
   }
@@ -1216,7 +1236,26 @@ if (typeof module !== 'undefined') module.exports = Cruce;
     if (e.target.id === 'soloProy') { st.soloProy = e.target.checked; procesar(); }
     if (e.target.id === 'porForm') { st.porForm = e.target.value === '1'; st.f.form = {}; st.w.form = {}; st.sort.form = null; procesar(); }
   });
-  $('tools').addEventListener('input', e => { const el = e.target; if (el.dataset.k) { st.f[st.vista][el.dataset.k] = el.value; clearTimeout(st.tm); st.tm = setTimeout(pintarFilas, el.type === 'search' ? 150 : 0); } });
+  // filtros de selección múltiple: casillas, buscador en la lista, marcar visibles / ninguno; se cierra al tocar afuera
+  function msResumen(sel) { return !sel.length ? 'Todos' : sel.length === 1 ? sel[0] : sel.length + ' elegidos'; }
+  function msAplicar(det) {
+    const k = det.dataset.ms, sel = [...det.querySelectorAll('input[data-msk]:checked')].map(x => x.value);
+    st.f[st.vista][k] = sel; const sm = det.querySelector('summary'); sm.textContent = msResumen(sel); sm.classList.toggle('on', sel.length > 0);
+    clearTimeout(st.tm); st.tm = setTimeout(pintarFilas, 0);
+  }
+  $('tools').addEventListener('change', e => { const el = e.target; if (el.dataset.msk) msAplicar(el.closest('details')); });
+  $('tools').addEventListener('click', e => {
+    const b = e.target.closest('[data-msall],[data-msnone]'); if (!b) return;
+    const det = b.closest('details'), todas = b.dataset.msall !== undefined;
+    det.querySelectorAll('.mslist label').forEach(l => { const c = l.querySelector('input'); if (todas) { if (!l.hidden) c.checked = true; } else c.checked = false; });
+    msAplicar(det);
+  });
+  document.addEventListener('click', e => { document.querySelectorAll('.ms details[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.ms details[open]').forEach(d => { d.open = false; d.querySelector('summary').focus(); }); });
+  $('tools').addEventListener('toggle', e => { const d = e.target; if (d.matches && d.matches('.ms details') && d.open) { document.querySelectorAll('.ms details[open]').forEach(o => { if (o !== d) o.open = false; }); const q = d.querySelector('.msq'); if (q) q.focus(); } }, true);
+  $('tools').addEventListener('input', e => { const el = e.target;
+    if (el.classList.contains('msq')) { const t = norm(el.value); el.closest('details').querySelectorAll('.mslist label').forEach(l => { l.hidden = !!t && !norm(l.textContent).includes(t); }); return; }
+    if (el.dataset.k) { st.f[st.vista][el.dataset.k] = el.value; clearTimeout(st.tm); st.tm = setTimeout(pintarFilas, el.type === 'search' ? 150 : 0); } });
   $('tools').addEventListener('click', e => {
     if (e.target.id === 'limpiar') { st.f[st.vista] = {}; st.sort[st.vista] = null; pintarLista(); }
     if (e.target.id === 'anchos') { st.w[st.vista] = {}; pintarCabecera(); }

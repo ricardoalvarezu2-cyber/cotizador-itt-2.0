@@ -129,6 +129,9 @@ Pedido de Matías: tener la base de ITT y de Taval accesible desde cualquier lad
     6. Si la fila no trae cantidad, pone 1 y la marca para revisar.
   - **Qué guarda en cada línea:** el texto pedido y el artículo tomado quedan en la fuente de la línea (se ven al pasar el mouse sobre "Coincidencia") y van al Excel interno. Un margen de Excel con formato % (0,25) se toma como 25.
 
+- **Filtros de selección múltiple** (Matías, 01-12-2026): cada filtro de las pestañas abre una lista con casillas (con buscador si tiene más de 8 opciones, «Marcar visibles» y «Ninguno»); sin nada marcado es «Todos». El estado se guarda como lista en `st.f[vista].sN`.
+- **Equipos vendidos, primera lectura con remitos y facturas (01-12-2026 09:01):** todos los renglones con vendedor. Taval: de 2.418 entregados, todos con remito y 2.235 con factura. ITT: de 119 entregados, 98 con remito y 76 con factura. **A revisar:** si los 43 de ITT sin factura están sin facturar o facturados sin movimiento de stock, que la consulta no ve.
+
 ## Diferencias con las reglas del cotizador del repositorio
 
 Antes de usar estos datos en el cotizador hay que resolver estas diferencias:
