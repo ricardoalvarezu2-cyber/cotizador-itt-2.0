@@ -157,7 +157,7 @@ mark{background:var(--warn-soft);color:inherit;padding:0 1px;border-radius:2px}
     n.entrega = !c ? "Sin cantidad" : e >= c ? "Entregada" : e > 0 ? "Entrega parcial" : "Pendiente";
     n.facturada = n.ren.some(r => r._fac.length);
     n.formulas = n.ren.filter(r => r._f).length;
-    n.desc = n.ren.map(r => r.Descripcion).filter(Boolean)[0] || "";
+    const r0 = n.ren.find(r => r.Descripcion) || n.ren[0] || {}; n.desc = r0.Descripcion || ""; n.codigo = r0.Codigo || ""; n.masCod = new Set(n.ren.map(r => r.Codigo).filter(Boolean)).size - (n.codigo ? 1 : 0);
   }
   S.nvs.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || +b.nv - +a.nv);
 
@@ -305,13 +305,13 @@ mark{background:var(--warn-soft);color:inherit;padding:0 1px;border-radius:2px}
     $("#cuenta").textContent = `${rows.length} NV${rows.length > muestra.length ? ` (se muestran ${muestra.length}: filtrá para ver el resto)` : ""} · ${rows.filter(n => S.seguidas.has(n.clave)).length} seguidas`;
     if (!rows.length) { $("#tabla").innerHTML = `<div class="vacio">Ninguna NV con esos filtros.</div>`; return; }
     const pEnt = e => `<span class="pill ${e === "Entregada" ? "p-ok" : e === "Entrega parcial" ? "p-warn" : e === "Pendiente" ? "p-info" : "p-bad"}">${esc(e)}</span>`;
-    $("#tabla").innerHTML = `<div class="tbl"><table><thead><tr><th>Seguir</th><th>NV</th><th>Fecha</th><th>Cliente</th><th>Vendedor</th><th>Equipo o artículo</th><th class="n">Renglones</th><th class="n">Con fórmula</th><th>Entrega</th><th>Factura</th></tr></thead><tbody>
+    $("#tabla").innerHTML = `<div class="tbl"><table><thead><tr><th>Seguir</th><th>NV</th><th>Fecha</th><th>Cliente</th><th>Vendedor</th><th>Código</th><th>Equipo o artículo</th><th class="n">Renglones</th><th class="n">Con fórmula</th><th>Entrega</th><th>Factura</th></tr></thead><tbody>
       ${muestra.map(n => { const ab = S.abiertas.has(n.clave), sg = S.seguidas.has(n.clave); return `<tr class="${sg ? "seg" : ""}">
         <td><input type="checkbox" data-seg="${esc(n.clave)}" ${sg ? "checked" : ""} aria-label="Seguir NV ${esc(n.nv)}" style="width:18px;height:18px"></td>
         <td><button class="abrir" data-ab="${esc(n.clave)}" aria-expanded="${ab}"><span class="fl" aria-hidden="true">${ab ? "▾" : "▸"}</span><span class="num">${esc(n.emp)} ${esc(n.nv)}</span></button></td>
-        <td class="num">${esc(F(n.fecha))}</td><td>${esc(n.cliente)}</td><td>${esc(n.vendedor)}</td><td>${esc(n.desc)}</td>
+        <td class="num">${esc(F(n.fecha))}</td><td>${esc(n.cliente)}</td><td>${esc(n.vendedor)}</td><td class="num">${esc(n.codigo)}${n.masCod > 0 ? ` <span class="small mute" title="${esc(n.ren.map(r => r.Codigo).filter(Boolean).join(", "))}">+${n.masCod}</span>` : ""}</td><td>${esc(n.desc)}</td>
         <td class="n num">${n.ren.length}</td><td class="n num">${n.formulas}</td><td>${pEnt(n.entrega)}</td><td>${n.facturada ? '<span class="pill p-ok">Sí</span>' : '<span class="small mute">—</span>'}</td></tr>
-        ${ab ? `<tr class="det"><td colspan="10">${detalle(n)}</td></tr>` : ""}`; }).join("")}</tbody></table></div>`;
+        ${ab ? `<tr class="det"><td colspan="11">${detalle(n)}</td></tr>` : ""}`; }).join("")}</tbody></table></div>`;
   }
   function detalle(n) {
     const V = vinculos(n), cnt = a => a.reduce((o, x) => (o[x.v] = (o[x.v] || 0) + 1, o), {});
