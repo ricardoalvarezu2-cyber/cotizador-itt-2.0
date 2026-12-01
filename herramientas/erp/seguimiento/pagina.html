@@ -86,6 +86,16 @@ tr.det td{background:var(--bg);padding:12px 14px 18px 34px}
 .intro b{color:var(--ink);font-weight:500}
 .sinc{font-size:13px;color:var(--mute);font-style:italic}
 mark{background:var(--warn-soft);color:inherit;padding:0 1px;border-radius:2px}
+/* pantalla de una NV */
+tr.fila-nv{cursor:pointer} tr.fila-nv:hover td{background:var(--accent-soft)}
+a.nvlink{color:var(--accent);font-weight:600;text-decoration:none} a.nvlink:hover{text-decoration:underline}
+.nvcab{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.nvcab h2{font-size:22px}
+.cifras{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.cifra{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.cifra b{font:600 20px var(--f-mono);font-variant-numeric:tabular-nums} .cifra span{font-size:12.5px;color:var(--mute)}
+.bloque{display:flex;flex-direction:column;gap:8px}
+.bloque h3{font-size:15px;font-weight:600;margin:0}
 /* configuración */
 .cfg{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px 18px;display:flex;flex-direction:column;gap:12px;max-width:760px}
 .cfg label.campo{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
@@ -260,11 +270,11 @@ mark{background:var(--warn-soft);color:inherit;padding:0 1px;border-radius:2px}
 
   // ---------------------------------------------------------------- navegación
   const VISTAS = ["monitoreo", "informes", "chat", "config"];
-  const vista = () => VISTAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "monitoreo";
+  const vista = () => location.hash.startsWith("#nv-") ? "nv" : VISTAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "monitoreo";
   function render() {
     recordar();
-    for (const v of VISTAS) { const a = $("#n-" + v); if (v === vista()) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
-    ({ monitoreo: renderMon, informes: renderInf, chat: renderChat, config: renderCfg })[vista()]();
+    for (const v of VISTAS) { const a = $("#n-" + v); if (v === vista() || (v === "monitoreo" && vista() === "nv")) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
+    ({ monitoreo: renderMon, informes: renderInf, chat: renderChat, config: renderCfg, nv: renderNV })[vista()]();
   }
   window.addEventListener("hashchange", render);
 
@@ -306,13 +316,72 @@ mark{background:var(--warn-soft);color:inherit;padding:0 1px;border-radius:2px}
     if (!rows.length) { $("#tabla").innerHTML = `<div class="vacio">Ninguna NV con esos filtros.</div>`; return; }
     const pEnt = e => `<span class="pill ${e === "Entregada" ? "p-ok" : e === "Entrega parcial" ? "p-warn" : e === "Pendiente" ? "p-info" : "p-bad"}">${esc(e)}</span>`;
     $("#tabla").innerHTML = `<div class="tbl"><table><thead><tr><th>Seguir</th><th>NV</th><th>Fecha</th><th>Cliente</th><th>Vendedor</th><th>Código</th><th>Equipo o artículo</th><th class="n">Renglones</th><th class="n">Con fórmula</th><th>Entrega</th><th>Factura</th></tr></thead><tbody>
-      ${muestra.map(n => { const ab = S.abiertas.has(n.clave), sg = S.seguidas.has(n.clave); return `<tr class="${sg ? "seg" : ""}">
+      ${muestra.map(n => { const ab = S.abiertas.has(n.clave), sg = S.seguidas.has(n.clave); return `<tr class="fila-nv ${sg ? "seg" : ""}" data-ir="${esc(hashNV(n))}">
         <td><input type="checkbox" data-seg="${esc(n.clave)}" ${sg ? "checked" : ""} aria-label="Seguir NV ${esc(n.nv)}" style="width:18px;height:18px"></td>
-        <td><button class="abrir" data-ab="${esc(n.clave)}" aria-expanded="${ab}"><span class="fl" aria-hidden="true">${ab ? "▾" : "▸"}</span><span class="num">${esc(n.emp)} ${esc(n.nv)}</span></button></td>
+        <td><button class="abrir" data-ab="${esc(n.clave)}" aria-expanded="${ab}"><span class="fl" aria-hidden="true">${ab ? "▾" : "▸"}</span></button> <a class="nvlink num" href="#${esc(hashNV(n))}" title="Ver todo el detalle de la NV">${esc(n.emp)} ${esc(n.nv)}</a></td>
         <td class="num">${esc(F(n.fecha))}</td><td>${esc(n.cliente)}</td><td>${esc(n.vendedor)}</td><td class="num">${esc(n.codigo)}${n.masCod > 0 ? ` <span class="small mute" title="${esc(n.ren.map(r => r.Codigo).filter(Boolean).join(", "))}">+${n.masCod}</span>` : ""}</td><td>${esc(n.desc)}</td>
         <td class="n num">${n.ren.length}</td><td class="n num">${n.formulas}</td><td>${pEnt(n.entrega)}</td><td>${n.facturada ? '<span class="pill p-ok">Sí</span>' : '<span class="small mute">—</span>'}</td></tr>
         ${ab ? `<tr class="det"><td colspan="11">${detalle(n)}</td></tr>` : ""}`; }).join("")}</tbody></table></div>`;
   }
+  const hashNV = n => `nv-${n.emp}-${n.nv}`;
+  app.addEventListener("click", e => {
+    const tr = e.target.closest("tr.fila-nv"); if (!tr) return;
+    if (e.target.closest("input, button, a, label")) return;  // la casilla Seguir y el desplegable siguen funcionando
+    location.hash = tr.dataset.ir;
+  });
+  function estadoMaterial(nec, sc, oc, rec) {
+    if (rec > 0 && rec + 1e-9 >= nec) return ["Recibido", "p-ok"];
+    if (rec > 0) return ["Recibido parcial", "p-warn"];
+    if (oc > 0) return [oc + 1e-9 >= nec ? "Con OC" : "OC parcial", "p-info"];
+    if (sc > 0) return ["Con SC, sin OC", "p-warn"];
+    return ["Sin compra vinculada", "p-bad"];
+  }
+  function renderNV() {
+    const m = location.hash.match(/^#nv-([A-Za-z]+)-(\d+)$/), n = m && idxNV.get(m[1].toUpperCase() + "|" + nv0(m[2]));
+    if (!n) { app.innerHTML = `<div class="vacio"><b>No encontré esa NV.</b><a href="#monitoreo">Volver a la lista</a></div>`; return; }
+    const V = vinculos(n), sg = S.seguidas.has(n.clave);
+    const imp = {}; n.ren.forEach(r => { imp[r.Moneda || "sin moneda"] = (imp[r.Moneda || "sin moneda"] || 0) + (+r.Importe || 0); });
+    const ocs = [...new Set(n.ren.map(r => r.OC_cliente).filter(Boolean))], fac = n.ren.filter(r => r._fac.length).length;
+    // materiales de la fórmula: necesario (cantidad por unidad × cantidad vendida) contra SC, OC y recibido de las vinculadas
+    const qProd = {}; n.ren.forEach(r => { const k = r.Codigo.toUpperCase(); qProd[k] = (qProd[k] || 0) + (+r.Cantidad || 0); });
+    const mat = new Map();
+    for (const r of tabla(n.emp, "fl")) {
+      const k = r.Producto.toUpperCase(); if (!(k in qProd) || r.Tipo_SE_MP !== "MP") continue;
+      const c = r.Componente.toUpperCase(), x = mat.get(c) || mat.set(c, { cod: r.Componente, desc: r.Desc_componente, un: r.Unidad, nec: 0, proc: new Set() }).get(c);
+      x.nec += (+r.Cant_por_unidad || 0) * (qProd[k] || 0); if (r.Proceso) x.proc.add(r.Proceso);
+    }
+    const sum = (a, cod, f) => a.filter(x => x.r.Codigo.toUpperCase() === cod).reduce((t, x) => t + (+x.r[f] || 0), 0);
+    const mats = [...mat.values()].map(x => { const c = x.cod.toUpperCase(), sc = sum(V.sc, c, "Cant_pedida"), oc = sum(V.oc, c, "Cantidad"), rec = sum(V.oc, c, "Recibido");
+      return { ...x, sc, oc, rec, est: estadoMaterial(x.nec, sc, oc, rec) }; }).sort((a, b) => ["Sin compra vinculada", "Con SC, sin OC", "OC parcial", "Recibido parcial", "Con OC", "Recibido"].indexOf(a.est[0]) - ["Sin compra vinculada", "Con SC, sin OC", "OC parcial", "Recibido parcial", "Con OC", "Recibido"].indexOf(b.est[0]) || a.cod.localeCompare(b.cod));
+    const cuenta = mats.reduce((o, x) => (o[x.est[0]] = (o[x.est[0]] || 0) + 1, o), {});
+    const ocPend = V.oc.filter(x => (+x.r.Cantidad || 0) > (+x.r.Recibido || 0) && x.r.Final !== "1").length;
+    const hist = S.informes.flatMap(i => ((i.nvs || []).find(x => x.clave === n.clave)?.items || []).map(t => ({ fecha: i.fecha, ...t })));
+    const tablaDocs = (a, cols) => `<div class="tbl"><table><thead><tr>${cols.map(c => `<th${c[2] ? ' class="n"' : ""}>${c[0]}</th>`).join("")}<th>Vínculo</th></tr></thead><tbody>
+      ${a.slice(0, 400).map(x => `<tr>${cols.map(c => `<td class="${c[2] ? "n " : ""}${c[3] ? "num" : ""}">${c[1](x.r)}</td>`).join("")}<td><span class="pill ${FUERTES.includes(x.v) ? "p-ok" : "p-warn"}">${esc(x.v)}</span></td></tr>`).join("")}</tbody></table></div>`;
+    app.innerHTML = `<section style="display:flex;flex-direction:column;gap:16px">
+      <div class="barra"><a href="#monitoreo">← Volver a la lista</a></div>
+      <div class="nvcab"><div style="display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between"><h2>${esc(n.emp)} · NV ${esc(n.nv)} · ${esc(n.cliente)}</h2>
+          <label class="chk"><input type="checkbox" data-seg="${esc(n.clave)}" ${sg ? "checked" : ""} style="width:18px;height:18px">Seguir esta NV</label></div>
+        <div class="intro"><span>Vendedor: <b>${esc(n.vendedor)}</b></span><span>Fecha: <b>${esc(F(n.fecha))}</b></span>${ocs.length ? `<span>OC del cliente: <b>${esc(ocs.join(", "))}</b></span>` : ""}
+          <span>Entrega: <b>${esc(n.entrega)}</b></span><span>Facturado: <b>${fac} de ${n.ren.length} renglones</b></span><span>Importe sin IVA: <b>${esc(impTxt(imp))}</b></span>${V.ops.length ? `<span>OP: <b>${esc(V.ops.join(", "))}</b></span>` : ""}</div>
+        <div class="barra"><button id="nvPreguntar" data-q="Contame el estado de la NV ${esc(n.nv)} de ${esc(n.emp)}: qué falta comprar, recibir, entregar y facturar.">Preguntarle a Claude por esta NV</button></div></div>
+      <div class="cifras"><div class="cifra"><b>${n.ren.length}</b><span>renglones</span></div><div class="cifra"><b>${mats.length}</b><span>materiales en fórmula</span></div>
+        <div class="cifra"><b>${cuenta["Sin compra vinculada"] || 0}</b><span>materiales sin compra vinculada</span></div><div class="cifra"><b>${V.sc.length}</b><span>SC vinculadas</span></div>
+        <div class="cifra"><b>${V.oc.length}</b><span>OC vinculadas</span></div><div class="cifra"><b>${ocPend}</b><span>OC con material por recibir</span></div></div>
+      <div class="bloque"><h3>Renglones de la NV</h3>${detalle(n).match(/<div class="tbl">[\s\S]*?<\/table><\/div>/)[0]}</div>
+      <div class="bloque"><h3>Materiales de la fórmula</h3>
+        ${mats.length ? `<p class="small mute">Necesario = cantidad por unidad de la fórmula × cantidad vendida. Pedido, en OC y recibido salen de las SC y OC vinculadas a la NV (por cualquier vínculo); un material comprado para varias obras puede figurar en otra. «Sin compra vinculada» no quiere decir que falte: puede salir de stock o de una compra de hace más de 12 meses (lo que se lee del sistema). ${Object.entries(cuenta).map(([k, v]) => `${v} ${k.toLowerCase()}`).join(" · ")}.</p>
+        <div class="tbl"><table><thead><tr><th>Estado</th><th>Código</th><th>Material</th><th class="n">Necesario</th><th>Unidad</th><th class="n">En SC</th><th class="n">En OC</th><th class="n">Recibido</th><th>Proceso</th></tr></thead><tbody>
+        ${mats.map(x => `<tr><td><span class="pill ${x.est[1]}">${esc(x.est[0])}</span></td><td class="num">${esc(x.cod)}</td><td>${esc(x.desc)}</td><td class="n num">${Ng(x.nec)}</td><td>${esc(x.un)}</td><td class="n num">${x.sc ? Ng(x.sc) : "—"}</td><td class="n num">${x.oc ? Ng(x.oc) : "—"}</td><td class="n num">${x.rec ? Ng(x.rec) : "—"}</td><td class="small">${esc([...x.proc].join(", "))}</td></tr>`).join("")}</tbody></table></div>`
+        : `<p class="small mute">Esta NV no tiene fórmula en los datos leídos.</p>`}</div>
+      <div class="bloque"><h3>Órdenes de compra vinculadas (${V.oc.length})</h3>${V.oc.length ? tablaDocs(V.oc, [["OC", r => esc(r.N_OC), 0, 1], ["Fecha", r => esc(F(r.Fecha)), 0, 1], ["Proveedor", r => esc(r.Proveedor)], ["Código", r => esc(r.Codigo), 0, 1], ["Descripción", r => esc(r.Descripcion)], ["Cant.", r => Ng(r.Cantidad), 1, 1], ["Recibido", r => Ng(r.Recibido), 1, 1], ["Entrega", r => esc(F(r.Entrega)), 0, 1], ["Importe", r => N(r.Importe) + " " + esc(r.Moneda), 1, 1], ["Recepciones", r => (V.recep.get(r.Id_renglon) || []).map(x => `R ${esc(x.N_remito)} (${esc(F(x.Fecha))})`).join(", ") || "—"]]) : '<p class="small mute">Ninguna.</p>'}</div>
+      <div class="bloque"><h3>Solicitudes de compra vinculadas (${V.sc.length})</h3>${V.sc.length ? tablaDocs(V.sc, [["SC", r => esc(r.N_SC), 0, 1], ["Fecha", r => esc(F(r.Fecha)), 0, 1], ["Código", r => esc(r.Codigo), 0, 1], ["Descripción", r => esc(r.Descripcion)], ["Pedido", r => Ng(r.Cant_pedida), 1, 1], ["Autorizado", r => Ng(r.Cant_autorizada), 1, 1], ["En OC", r => Ng(r.Cant_en_OC), 1, 1], ["Límite", r => esc(F(r.Fecha_limite)), 0, 1], ["Centro de costo", r => esc(r.Centro_costo)]]) : '<p class="small mute">Ninguna.</p>'}</div>
+      <div class="bloque"><h3>Historial de cambios</h3>${hist.length ? `<div class="tbl"><table><thead><tr><th>Fecha</th><th>Tipo</th><th>Cambio</th></tr></thead><tbody>${hist.map(h => `<tr><td class="num">${esc(F(h.fecha))}</td><td><span class="pill ${h.nivel === "atencion" ? "p-warn" : "p-info"}">${esc(h.tipo)}</span></td><td>${esc(h.texto)}</td></tr>`).join("")}</tbody></table></div>`
+        : `<p class="small mute">${sg ? "Todavía no hay cambios registrados para esta NV." : "Los cambios se registran para las NV que seguís."}</p>`}</div>
+    </section>`;
+    window.scrollTo(0, 0);
+  }
+  app.addEventListener("click", e => { const b = e.target.closest("#nvPreguntar"); if (!b) return; location.hash = "chat"; setTimeout(() => { const box = $("#preg"); if (box) { box.value = b.dataset.q; box.focus(); } }, 50); });
   function detalle(n) {
     const V = vinculos(n), cnt = a => a.reduce((o, x) => (o[x.v] = (o[x.v] || 0) + 1, o), {});
     const resumenV = a => Object.entries(cnt(a)).map(([k, c]) => `${c} por ${k}`).join(" · ") || "ninguna";
@@ -336,7 +405,7 @@ mark{background:var(--warn-soft);color:inherit;padding:0 1px;border-radius:2px}
     const el = e.target;
     if (el.dataset.msk) msAplicar(el.closest("details"));
     else if (el.id === "soloSeg") { S.f.soloSeg = el.checked; pintarTabla(); repintarFiltros(); }
-    else if (el.dataset.seg) { const k = el.dataset.seg; if (el.checked) S.seguidas.add(k); else S.seguidas.delete(k); el.closest("tr").classList.toggle("seg", el.checked); guardar(); pintarCuenta(); }
+    else if (el.dataset.seg) { const k = el.dataset.seg; if (el.checked) S.seguidas.add(k); else S.seguidas.delete(k); el.closest("tr")?.classList.toggle("seg", el.checked); guardar(); pintarCuenta(); }
   });
   const pintarCuenta = () => { const rows = filtradas(); const c = $("#cuenta"); if (c) c.textContent = c.textContent.replace(/· \d+ seguidas$/, `· ${rows.filter(n => S.seguidas.has(n.clave)).length} seguidas`); };
   function msAplicar(det) {
