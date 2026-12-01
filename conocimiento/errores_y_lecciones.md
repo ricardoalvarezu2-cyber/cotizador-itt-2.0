@@ -551,3 +551,7 @@ Un subagente comparó 2.506 precios contra sus originales (`auditorias/2026-10-2
 - **Qué pasó:** el reconocimiento de «SC n» en los comentarios de las OC solo aceptaba números de 4 dígitos que empiezan con 2 (los de ITT). Las SC de Taval tienen 5 dígitos (16xxx): 111 OC de Taval quedaban sin vincular en la planilla y en el seguimiento.
 - **Corrección:** acepta 4 dígitos con 2 (ITT) o 5 dígitos (Taval), y la abreviatura «SC 16568, 69». También se reconocen las SCE («SCE 744»).
 - **Prevención:** al sumar una empresa o un tipo de comprobante, revisar con los datos reales el formato de los números que se buscan en textos libres.
+
+## 01-12-2026 · Comisiones: notas de crédito sumadas como positivas
+- **Qué pasó:** al verificar las comisiones de Ricardo informé US$ 18.567,73 al 1,5% sumando todos los comprobantes. En `comisiones_facturas.tsv` las notas de crédito (NCEA, NCEE) vienen con base y comisión positivas: había que restarlas. El neto es 17.304,99.
+- **Prevención:** toda suma de comprobantes de clientes lleva signo por tipo (FC y ND suman, NC resta). La pestaña de comisiones tiene que hacerlo así y mostrar el detalle por tipo.
