@@ -518,6 +518,19 @@ tr.seg td.c-star{box-shadow:none}
   // ---------------------------------------------------------------- capacidades de la página
   const usar = n => window.claude?.use ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
   [S.db, S.sample, S.dl, S.mcp, S.tts, S.dict] = await Promise.all([usar("db"), usar("sample"), usar("downloads"), usar("mcp"), usar("tts"), usar("dictation")]);
+  // sin la voz de claude.ai (Safari, apps del celular, cuentas de otra organización): voz del navegador
+  if (!S.tts && "speechSynthesis" in window) {
+    const ss = window.speechSynthesis; let cb = () => {}, gen = 0;
+    S.tts = { onState: f => { cb = f; }, stop: () => { gen++; ss.cancel(); cb({ state: "idle", reason: "stopped" }); },
+      speak: lines => new Promise(res => {
+        const g = ++gen; ss.cancel();
+        const arr = Array.isArray(lines) ? lines : [{ text: String(lines) }], v = ss.getVoices().find(x => /^es/i.test(x.lang));
+        const fin = r => { if (g === gen) cb({ state: "idle", reason: r }); res(); };
+        arr.forEach((l, i) => { const u = new SpeechSynthesisUtterance(l.text); u.lang = v ? v.lang : "es-AR"; if (v) u.voice = v;
+          if (i === arr.length - 1) { u.onend = () => fin("completed"); u.onerror = () => fin("error"); } ss.speak(u); });
+        cb({ state: "speaking" });
+      }) };
+  }
   // ---------------------------------------------------------------- aviso flotante (con Deshacer)
   let toastT = null;
   function toast(msg, accion, fn) {
