@@ -4,7 +4,11 @@
         Arma el archivo de datos de la página de seguimiento con la última lectura (rama datos-erp).
     python herramientas/erp/seguimiento.py informe --config config.json --salida informe.json [--fecha AAAA-MM-DD]
         Cruza los cambios del día (rama erp-historial, cambios/<fecha>.json) con las NV seguidas
-        (config.json = {"nvs": ["ITT|471", "TAVAL|1234", ...]}, lo que guarda la página) y arma el informe.
+        (config.json = lo que guarda la página en seguimiento/config: {"nvs": ["ITT|471", ...], "dejar_completadas": bool, "envio": {...}})
+        y arma el informe: una sección por NV con una introducción corta y después solo los cambios; las NV con más cambios
+        primero y "Sin cambios" en las demás. Con dejar_completadas, lista en "dejar_de_seguir" las NV completadas
+        (todo entregado y facturado) para que la tarea las saque de la configuración.
+    python herramientas/erp/seguimiento.py mail --informe informe.json --salida mail  → mail.txt y mail.html para el envío diario.
 
 Vínculo de una SC u OC con la NV n (mismas reglas que la página, función `vinculos` de pagina.html):
   1. "centro de costo": el centro de costo empieza con "n-" (en ITT es NV-OP, p. ej. 471-1218).
@@ -167,6 +171,32 @@ def nivel(tabla, c):
     return 'info'
 
 
+def intro(d, emp, V):
+    """Datos básicos del proyecto para el encabezado de la NV en el informe (no los cambios)."""
+    ren = [r for r in d[emp]['vt'] if r['Id_renglon'] in V['renglones']]
+    rem = {r['Id_renglon_NV'] for r in d[emp]['rcl']}
+    fac = {r['Id_renglon_NV'] for r in d[emp]['fcl']}
+    cant = sum(float(r['Cantidad'] or 0) for r in ren)
+    ent = sum(min(float(r['Entregado'] or 0), float(r['Cantidad'] or 0)) for r in ren)
+    importes = {}
+    for r in ren:
+        importes[r['Moneda'] or 'sin moneda'] = importes.get(r['Moneda'] or 'sin moneda', 0) + float(r['Importe'] or 0)
+    equipos = []
+    for r in ren:
+        t = (r['Descripcion'] or r['Codigo']).strip()
+        if t and t not in equipos:
+            equipos.append(t)
+    facturados = sum(1 for r in ren if r['Id_renglon'] in fac)
+    entrega = 'sin cantidad' if not cant else 'entregada' if ent >= cant else 'entrega parcial' if ent else 'pendiente de entrega'
+    return {'fecha': V['fecha'], 'cliente': V['cliente'], 'vendedor': V['vendedor'],
+            'oc_cliente': sorted({r['OC_cliente'] for r in ren if r['OC_cliente']}),
+            'equipos': equipos[:4], 'mas_equipos': max(0, len(equipos) - 4), 'renglones': len(ren),
+            'entrega': entrega, 'entregado': f'{num(ent)} de {num(cant)}', 'remitos': sum(1 for r in ren if r['Id_renglon'] in rem),
+            'facturados': f'{facturados} de {len(ren)} renglones', 'importe': {k: round(v, 2) for k, v in importes.items()},
+            'sc': len(V['sc']), 'oc': len(V['oc']),
+            'completada': bool(ren) and ent >= cant > 0 and facturados == len(ren)}
+
+
 def informe(config, cambios, d):
     """Informe del día para las NV seguidas: {fecha, leido, anterior, nvs:[{clave, titulo, items:[{nivel, tipo, texto, vinculo}]}], resumen}."""
     out = {'fecha': cambios.get('fecha', ''), 'leido': cambios.get('leido', ''), 'anterior': cambios.get('anterior', ''), 'nvs': []}
@@ -213,14 +243,59 @@ def informe(config, cambios, d):
                 items.append({'tipo': 'Fórmula', 'nivel': 'atencion' if c['tipo'] != 'cambio' else 'info',
                               'texto': f"{que} {prod}: {c.get('Componente', '')} {c.get('Desc_componente', '')}" + (f" — {texto_campos(c)}" if c['tipo'] == 'cambio' else '')})
         items.sort(key=lambda x: (x['nivel'] != 'atencion', x['tipo']))
+        it = intro(d, emp, V)
         out['nvs'].append({'clave': clave, 'emp': emp, 'nv': V['nv'], 'cliente': V['cliente'], 'vendedor': V['vendedor'],
-                           'titulo': f"{emp} · NV {V['nv']} · {V['cliente']}", 'items': items,
-                           'vinculados': {'sc': len(V['sc']), 'oc': len(V['oc'])}})
+                           'titulo': f"{emp} · NV {V['nv']} · {V['cliente']}", 'intro': it, 'items': items,
+                           'sin_cambios': not items, 'atencion': sum(1 for i in items if i['nivel'] == 'atencion')})
+    # primero las NV con más cambios (y, a igualdad, con más cosas para mirar hoy)
+    out['nvs'].sort(key=lambda x: (-len(x['items']), -x['atencion'], x['emp'], int(x['nv'])))
     n = sum(len(x['items']) for x in out['nvs'])
-    a = sum(1 for x in out['nvs'] for i in x['items'] if i['nivel'] == 'atencion')
-    out['resumen'] = (f"{n} novedad(es) en {sum(1 for x in out['nvs'] if x['items'])} de {len(out['nvs'])} NV seguidas"
-                      + (f"; {a} para mirar hoy" if a else '') + '.') if n else f"Sin novedades en las {len(out['nvs'])} NV seguidas."
+    a = sum(x['atencion'] for x in out['nvs'])
+    out['resumen'] = (f"{n} cambio(s) en {sum(1 for x in out['nvs'] if x['items'])} de {len(out['nvs'])} NV seguidas"
+                      + (f"; {a} para mirar hoy" if a else '') + '.') if n else f"Sin cambios en las {len(out['nvs'])} NV seguidas."
+    if config.get('dejar_completadas'):
+        out['dejar_de_seguir'] = [x['clave'] for x in out['nvs'] if x['intro']['completada']]
+        if out['dejar_de_seguir']:
+            out['resumen'] += f" Se dejan de seguir {len(out['dejar_de_seguir'])} NV completadas (entregadas y facturadas): {', '.join(out['dejar_de_seguir'])}."
     return out
+
+
+def mail(inf):
+    """Texto y HTML del mail diario (mismo contenido que la pestaña Informes)."""
+    f = fmt_fecha(inf.get('fecha', ''))
+    n2 = lambda v: f'{v:,.2f}'.replace(',', 'X').replace('.', ',').replace('X', '.')
+    imp = lambda d: ' · '.join(f'{n2(v)} {k}' for k, v in d.items()) or '—'
+    txt = [f"Seguimiento de NV · informe del {f}", f"Lectura del sistema del {inf.get('leido', '')} (anterior: {inf.get('anterior', '')}).", '']
+    if inf.get('texto'):
+        txt += [inf['texto'], '']
+    txt += [inf.get('resumen', ''), '']
+    E = lambda t: str(t).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+    h = [f"<div style=\"font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1d2327;max-width:760px\">",
+         f"<h2 style=\"margin:0 0 4px\">Seguimiento de NV · {E(f)}</h2>",
+         f"<p style=\"color:#5b6670;margin:0 0 12px\">Lectura del sistema del {E(inf.get('leido', ''))} (anterior: {E(inf.get('anterior', ''))}).</p>"]
+    if inf.get('texto'):
+        h.append(f"<p style=\"white-space:pre-wrap\">{E(inf['texto'])}</p>")
+    h.append(f"<p><b>{E(inf.get('resumen', ''))}</b></p>")
+    for x in inf.get('nvs', []):
+        it = x.get('intro', {})
+        datos = (f"Cliente: {it.get('cliente', '')} · Vendedor: {it.get('vendedor', '')} · NV del {fmt_fecha(it.get('fecha', ''))}"
+                 + (f" · OC cliente: {', '.join(it.get('oc_cliente', []))}" if it.get('oc_cliente') else '')
+                 + f"\nEquipos: {'; '.join(it.get('equipos', []))}" + (f" y {it['mas_equipos']} más" if it.get('mas_equipos') else '')
+                 + f"\nEntrega: {it.get('entrega', '')} ({it.get('entregado', '')}) · Facturado: {it.get('facturados', '')} · Importe: {imp(it.get('importe', {}))}")
+        txt += ['=' * 60, x['titulo'] + (' — SIN CAMBIOS' if not x['items'] else f" — {len(x['items'])} cambio(s)"), datos, '']
+        txt += [f"  [{'MIRAR HOY' if i['nivel'] == 'atencion' else 'novedad'}] {i['tipo']}: {i['texto']}" + (' (vínculo posible)' if i.get('vinculo') == 'material de la fórmula' else '') for i in x['items']]
+        txt.append('')
+        h.append(f"<div style=\"border-top:1px solid #d9dcd7;padding-top:10px;margin-top:12px\"><h3 style=\"margin:0 0 4px;font-size:16px\">{E(x['titulo'])}"
+                 + (' <span style=\"color:#5b6670;font-weight:normal\">· sin cambios</span>' if not x['items'] else f" <span style=\"color:#5b6670;font-weight:normal\">· {len(x['items'])} cambio(s)</span>") + '</h3>'
+                 + f"<p style=\"color:#5b6670;margin:0 0 8px;white-space:pre-wrap;font-size:13px\">{E(datos)}</p>")
+        if x['items']:
+            h.append('<ul style=\"margin:0;padding-left:18px\">' + ''.join(
+                f"<li style=\"margin:3px 0\"><b style=\"color:{'#8a5a00' if i['nivel'] == 'atencion' else '#1f5f7a'}\">{'Mirar hoy' if i['nivel'] == 'atencion' else 'Novedad'} · {E(i['tipo'])}:</b> {E(i['texto'])}"
+                + (' <i style=\"color:#5b6670\">(vínculo posible)</i>' if i.get('vinculo') == 'material de la fórmula' else '') + '</li>' for i in x['items']) + '</ul>')
+        h.append('</div>')
+    txt.append('Página: https://claude.ai/artifact/8fDmPLRJ4DkhvCTQWe1w2L')
+    h.append('<p style=\"margin-top:16px;color:#5b6670;font-size:12px\">Página de seguimiento: https://claude.ai/artifact/8fDmPLRJ4DkhvCTQWe1w2L</p></div>')
+    return '\n'.join(txt), ''.join(h)
 
 
 def exportar_json(salida):
@@ -243,6 +318,12 @@ def exportar_json(salida):
 def main():
     a = sys.argv[1:]
     op = lambda k, d=None: a[a.index(k) + 1] if k in a else d
+    if a and a[0] == 'mail':
+        t, h = mail(json.load(open(op('--informe'), encoding='utf-8')))
+        base = op('--salida', 'mail')
+        open(base + '.txt', 'w', encoding='utf-8').write(t)
+        open(base + '.html', 'w', encoding='utf-8').write(h)
+        return print('Mail:', base + '.txt', base + '.html')
     if not a or a[0] not in ('json', 'informe'):
         sys.exit(__doc__)
     if a[0] == 'json':

@@ -1,5 +1,6 @@
 <title>Seguimiento de NV</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
@@ -80,6 +81,19 @@ tr.det td{background:var(--bg);padding:12px 14px 18px 34px}
 .inf-nv ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
 .inf-nv li{display:grid;grid-template-columns:auto auto 1fr;gap:8px;align-items:baseline}
 @media (max-width:640px){.inf-nv li{grid-template-columns:auto 1fr}.inf-nv li .t{grid-column:1/-1}}
+/* informe por NV */
+.intro{font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:2px 16px}
+.intro b{color:var(--ink);font-weight:500}
+.sinc{font-size:13px;color:var(--mute);font-style:italic}
+mark{background:var(--warn-soft);color:inherit;padding:0 1px;border-radius:2px}
+/* configuración */
+.cfg{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px 18px;display:flex;flex-direction:column;gap:12px;max-width:760px}
+.cfg label.campo{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+.cfg textarea{min-height:64px}
+.cfg input[type=time]{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 10px;min-height:40px;width:140px}
+.dias{display:flex;flex-wrap:wrap;gap:6px}
+.dias label{display:flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:14px;cursor:pointer}
+.dias label:has(input:checked){background:var(--accent-soft);border-color:var(--accent)}
 /* chat */
 .chat{display:flex;flex-direction:column;gap:12px;max-width:900px}
 .msgs{display:flex;flex-direction:column;gap:10px;min-height:200px}
@@ -95,7 +109,7 @@ tr.det td{background:var(--bg);padding:12px 14px 18px 34px}
 <header><div class="wrap">
   <h1>Seguimiento de NV</h1>
   <span class="datos" id="datos">cargando datos del sistema…</span>
-  <nav aria-label="Secciones"><a href="#monitoreo" id="n-monitoreo">Monitoreo</a><a href="#informes" id="n-informes">Informes</a><a href="#chat" id="n-chat">Chat</a></nav>
+  <nav aria-label="Secciones"><a href="#monitoreo" id="n-monitoreo">Monitoreo</a><a href="#informes" id="n-informes">Informes</a><a href="#chat" id="n-chat">Chat</a><a href="#config" id="n-config">Configuración</a></nav>
 </div></header>
 <main class="wrap" id="app"><div class="vacio">Cargando las NV, compras y fórmulas de ITT y Taval…</div></main>
 
@@ -108,7 +122,8 @@ tr.det td{background:var(--bg);padding:12px 14px 18px 34px}
   const N = (v, d = 2) => { const x = Number(v); if (!isFinite(x)) return v ?? ""; const [e, f] = Math.abs(x).toFixed(d).split("."); return (x < 0 ? "-" : "") + e.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + (d ? "," + f : ""); };
   const Ng = v => N(v).replace(/,00$/, "");
   const nv0 = v => String(parseInt(v, 10) || 0);
-  const S = { D: null, nvs: [], seguidas: new Set(), f: { q: "", soloSeg: false, emp: [], ven: [], cli: [], ent: [] }, abiertas: new Set(), db: null, informes: [], infSel: null, turnos: [], sample: null };
+  const CONFIG0 = { nvs: [], dejar_completadas: false, envio: { activo: false, mails: [], dias: [1, 2, 3, 4, 5], hora: "08:30" } };
+  const S = { cfg: JSON.parse(JSON.stringify(CONFIG0)), D: null, nvs: [], seguidas: new Set(), f: { q: "", soloSeg: false, emp: [], ven: [], cli: [], ent: [] }, abiertas: new Set(), db: null, informes: [], infSel: null, turnos: [], sample: null };
 
   // ---------------------------------------------------------------- datos (erp.json, lo arma herramientas/erp/seguimiento.py)
   try { S.D = await (await fetch("erp.json")).json(); }
@@ -187,10 +202,10 @@ tr.det td{background:var(--bg);padding:12px 14px 18px 34px}
 
   // ---------------------------------------------------------------- base de la página (seguidas e informes)
   const usar = n => window.claude?.use ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
-  [S.db, S.sample] = await Promise.all([usar("db"), usar("sample")]);
+  [S.db, S.sample, S.dl, S.mcp] = await Promise.all([usar("db"), usar("sample"), usar("downloads"), usar("mcp")]);
   let guardadoT = null, estadoGuardado = "";
   if (S.db) {
-    try { const c = await S.db.doc("seguimiento/config").get(); if (c.exists) S.seguidas = new Set(c.data().nvs || []); } catch (e) { estadoGuardado = "No se pudo leer qué NV seguís: " + (e.message || e.code); }
+    try { const c = await S.db.doc("seguimiento/config").get(); if (c.exists) { const x = c.data(); S.cfg = { ...CONFIG0, ...x, envio: { ...CONFIG0.envio, ...(x.envio || {}) } }; S.seguidas = new Set(S.cfg.nvs || []); } } catch (e) { estadoGuardado = "No se pudo leer qué NV seguís: " + (e.message || e.code); }
     S.db.collection("informes").onSnapshot(sn => {
       S.informes = sn.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
       if (vista() === "informes") render();
@@ -200,17 +215,18 @@ tr.det td{background:var(--bg);padding:12px 14px 18px 34px}
     if (!S.db) return;
     clearTimeout(guardadoT); marcar("Guardando…");
     guardadoT = setTimeout(async () => {
-      try { await S.db.doc("seguimiento/config").set({ nvs: [...S.seguidas].sort(), actualizado: new Date().toISOString() }); marcar(`Guardado · seguís ${S.seguidas.size} NV`); }
+      try { S.cfg.nvs = [...S.seguidas].sort(); await S.db.doc("seguimiento/config").set({ ...S.cfg, actualizado: new Date().toISOString() }); marcar(`Guardado · seguís ${S.seguidas.size} NV`); }
       catch (e) { marcar("No se pudo guardar: " + (e.message || e.code) + ". Tocá de nuevo para reintentar."); }
     }, 600);
   }
   const marcar = t => { estadoGuardado = t; const el = $("#guardado"); if (el) el.textContent = t; };
 
   // ---------------------------------------------------------------- navegación
-  const vista = () => ["monitoreo", "informes", "chat"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "monitoreo";
+  const VISTAS = ["monitoreo", "informes", "chat", "config"];
+  const vista = () => VISTAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "monitoreo";
   function render() {
-    for (const v of ["monitoreo", "informes", "chat"]) { const a = $("#n-" + v); if (v === vista()) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
-    ({ monitoreo: renderMon, informes: renderInf, chat: renderChat })[vista()]();
+    for (const v of VISTAS) { const a = $("#n-" + v); if (v === vista()) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
+    ({ monitoreo: renderMon, informes: renderInf, chat: renderChat, config: renderCfg })[vista()]();
   }
   window.addEventListener("hashchange", render);
 
@@ -309,20 +325,112 @@ tr.det td{background:var(--bg);padding:12px 14px 18px 34px}
   app.addEventListener("toggle", e => { const d = e.target; if (d.matches?.(".ms details") && d.open) { document.querySelectorAll(".ms details[open]").forEach(o => { if (o !== d) o.open = false; }); d.querySelector(".msq")?.focus(); } }, true);
 
   // ---------------------------------------------------------------- Informes (los escribe la tarea diaria de las 8:30)
+  const impTxt = o => Object.entries(o || {}).map(([k, v]) => N(v) + " " + k).join(" · ") || "—";
   function renderInf() {
     if (!S.db) { app.innerHTML = `<div class="vacio"><b>Los informes se ven desde claude.ai.</b><span>Esta vista no tiene acceso a la base de la página.</span></div>`; return; }
-    if (!S.informes.length) { app.innerHTML = `<div class="vacio"><b>Todavía no hay informes.</b><span>Todos los días a las 8:30 llega uno con lo que cambió en las NV que seguís (desde la segunda lectura del sistema). Marcalas en <a href="#monitoreo">Monitoreo</a>.</span></div>`; return; }
+    if (!S.informes.length) { app.innerHTML = `<div class="vacio"><b>Todavía no hay informes.</b><span>Cada día configurado llega uno con lo que cambió en las NV que seguís (desde la segunda lectura del sistema). Marcalas en <a href="#monitoreo">Monitoreo</a>.</span></div>`; return; }
     const sel = S.informes.find(i => i.id === S.infSel) || S.informes[0];
-    const pN = n => n === "atencion" ? '<span class="pill p-warn">Mirar hoy</span>' : '<span class="pill p-info">Novedad</span>';
-    app.innerHTML = `<section style="display:flex;flex-direction:column;gap:12px"><h2>Informes diarios</h2>
+    app.innerHTML = `<section style="display:flex;flex-direction:column;gap:12px"><h2>Informes</h2>
       <div class="inf-lista" role="group" aria-label="Fecha del informe">${S.informes.slice(0, 30).map(i => `<button data-inf="${esc(i.id)}" aria-pressed="${i.id === sel.id}">${esc(F(i.fecha))}</button>`).join("")}</div>
-      <article class="inf"><div><h2>Informe del ${esc(F(sel.fecha))}</h2><p class="small mute">Lectura del sistema del ${esc(sel.leido || "")}, comparada con la del ${esc(sel.anterior || "")}.</p></div>
-        ${sel.texto ? `<p style="white-space:pre-wrap">${esc(sel.texto)}</p>` : ""}<p><b>${esc(sel.resumen || "")}</b></p>
-        ${(sel.nvs || []).filter(x => (x.items || []).length).map(x => `<div class="inf-nv"><h3 style="margin:0;font-size:15px">${esc(x.titulo)} <span class="small mute">· ${esc(x.vendedor || "")}</span></h3>
-          <ul>${x.items.map(i => `<li>${pN(i.nivel)}<span class="pill ${i.vinculo && !FUERTES.includes(i.vinculo) ? "p-warn" : "p-ok"}" title="${esc(i.vinculo ? "Vínculo: " + i.vinculo : "")}">${esc(i.tipo)}</span><span class="t">${esc(i.texto)}${i.vinculo && !FUERTES.includes(i.vinculo) ? ' <span class="small mute">(vínculo posible: material de la fórmula)</span>' : ""}</span></li>`).join("")}</ul></div>`).join("")}
-        ${(sel.nvs || []).some(x => !(x.items || []).length) ? `<p class="small mute">Sin novedades: ${esc(sel.nvs.filter(x => !(x.items || []).length).map(x => x.emp + " " + x.nv).join(", "))}.</p>` : ""}
-      </article></section>`;
+      <div class="barra"><label class="q">Buscar en el informe<input type="search" id="qinf" value="${esc(S.qinf || "")}" placeholder="NV, cliente, OC, proveedor, código, palabra…"></label>
+        <button id="expXls" ${S.dl && window.XLSX ? "" : "disabled"}>Descargar Excel</button><button id="expCopia">Copiar texto</button><span class="estado" id="expEstado"></span></div>
+      <article class="inf" id="infCuerpo"></article></section>`;
+    pintarInf(sel);
   }
+  function pintarInf(sel) {
+    const q = norm(S.qinf || "").split(/\s+/).filter(Boolean), pasa = t => q.every(w => norm(t).includes(w));
+    const marca = t => { let h = esc(t); for (const w of q) { const ws = esc(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); h = h.replace(new RegExp("(" + ws + ")", "gi"), "<mark>$1</mark>"); } return h; };
+    const pN = n => n === "atencion" ? '<span class="pill p-warn">Mirar hoy</span>' : '<span class="pill p-info">Novedad</span>';
+    const nvs = [...(sel.nvs || [])].sort((a, b) => (b.items || []).length - (a.items || []).length || (b.atencion || 0) - (a.atencion || 0));
+    let mostradas = 0;
+    const secs = nvs.map(x => {
+      const it = x.intro || {}, cab = `${x.titulo} ${it.vendedor || x.vendedor || ""} ${(it.equipos || []).join(" ")} ${(it.oc_cliente || []).join(" ")}`;
+      const items = (x.items || []).filter(i => !q.length || pasa(cab + " " + i.tipo + " " + i.texto));
+      if (q.length && !items.length && !pasa(cab)) return "";
+      mostradas++;
+      return `<div class="inf-nv"><h3 style="margin:0;font-size:15px">${marca(x.titulo)} <span class="small mute">· ${(x.items || []).length ? (x.items || []).length + " cambio(s)" : "sin cambios"}</span></h3>
+        <div class="intro"><span>Vendedor: <b>${marca(it.vendedor || x.vendedor || "")}</b></span><span>NV del <b>${esc(F(it.fecha))}</b></span>${(it.oc_cliente || []).length ? `<span>OC cliente: <b>${marca(it.oc_cliente.join(", "))}</b></span>` : ""}
+          <span>Entrega: <b>${esc(it.entrega || "")}</b> (${esc(it.entregado || "")})</span><span>Facturado: <b>${esc(it.facturados || "")}</b></span><span>Importe: <b>${esc(impTxt(it.importe))}</b></span>
+          ${(it.equipos || []).length ? `<span style="flex-basis:100%">Equipos: ${marca(it.equipos.join("; "))}${it.mas_equipos ? ` y ${it.mas_equipos} más` : ""}</span>` : ""}</div>
+        ${(x.items || []).length ? `<ul>${items.map(i => `<li>${pN(i.nivel)}<span class="pill ${i.vinculo && !FUERTES.includes(i.vinculo) ? "p-warn" : "p-ok"}" title="${esc(i.vinculo ? "Vínculo: " + i.vinculo : "")}">${esc(i.tipo)}</span><span class="t">${marca(i.texto)}${i.vinculo && !FUERTES.includes(i.vinculo) ? ' <span class="small mute">(vínculo posible: material de la fórmula)</span>' : ""}</span></li>`).join("")}</ul>` : `<p class="sinc">Sin cambios.</p>`}</div>`;
+    }).join("");
+    $("#infCuerpo").innerHTML = `<div><h2>Informe del ${esc(F(sel.fecha))}</h2><p class="small mute">Lectura del sistema del ${esc(sel.leido || "")}${sel.anterior ? `, comparada con la del ${esc(sel.anterior)}` : ""}.</p></div>
+      ${sel.texto ? `<p style="white-space:pre-wrap">${esc(sel.texto)}</p>` : ""}<p><b>${esc(sel.resumen || "")}</b></p>
+      ${sel.mail ? `<p class="small mute">Mail: ${esc(sel.mail)}</p>` : ""}${secs || (q.length ? `<p class="mute">Nada coincide con «${esc(S.qinf)}».</p>` : "")}`;
+  }
+  function filasInf(sel) {
+    const out = [["Fecha", "Empresa", "NV", "Cliente", "Vendedor", "Entrega", "Facturado", "Cambio", "Tipo", "Vínculo", "Detalle"]];
+    for (const x of sel.nvs || []) {
+      const it = x.intro || {};
+      if (!(x.items || []).length) out.push([F(sel.fecha), x.emp, x.nv, it.cliente || x.cliente, it.vendedor || x.vendedor, it.entrega || "", it.facturados || "", "Sin cambios", "", "", ""]);
+      for (const i of x.items || []) out.push([F(sel.fecha), x.emp, x.nv, it.cliente || x.cliente, it.vendedor || x.vendedor, it.entrega || "", it.facturados || "", i.nivel === "atencion" ? "Mirar hoy" : "Novedad", i.tipo, i.vinculo || "", i.texto]);
+    }
+    return out;
+  }
+  function textoInf(sel) {
+    const l = [`Seguimiento de NV · informe del ${F(sel.fecha)}`, `Lectura del sistema del ${sel.leido || ""}.`, ""];
+    if (sel.texto) l.push(sel.texto, "");
+    l.push(sel.resumen || "", "");
+    for (const x of sel.nvs || []) {
+      const it = x.intro || {};
+      l.push(`${x.titulo} — ${(x.items || []).length ? (x.items || []).length + " cambio(s)" : "sin cambios"}`, `Vendedor: ${it.vendedor || ""} · Entrega: ${it.entrega || ""} (${it.entregado || ""}) · Facturado: ${it.facturados || ""} · Importe: ${impTxt(it.importe)}`);
+      for (const i of x.items || []) l.push(`  [${i.nivel === "atencion" ? "MIRAR HOY" : "novedad"}] ${i.tipo}: ${i.texto}`);
+      l.push("");
+    }
+    return l.join("\n");
+  }
+  app.addEventListener("input", e => { if (e.target.id === "qinf") { S.qinf = e.target.value; clearTimeout(S.tqi); S.tqi = setTimeout(() => pintarInf(S.informes.find(i => i.id === S.infSel) || S.informes[0]), 150); } });
+  app.addEventListener("click", async e => {
+    const b = e.target.closest("button"); if (!b) return;
+    const sel = S.informes.find(i => i.id === S.infSel) || S.informes[0], st = t => { const el = $("#expEstado"); if (el) el.textContent = t; };
+    if (b.id === "expXls" && sel) {
+      try { const ws = XLSX.utils.aoa_to_sheet(filasInf(sel)); ws["!cols"] = [11, 8, 8, 28, 18, 16, 16, 11, 11, 20, 90].map(w => ({ wch: w }));
+        const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Informe");
+        await S.dl.save({ filename: `Seguimiento NV ${F(sel.fecha)}.xlsx`, data: new Blob([XLSX.write(wb, { type: "array", bookType: "xlsx" })]) }); st("Excel descargado."); }
+      catch (x) { st(x && x.code === "declined" ? "Descarga cancelada." : "No se pudo descargar: " + (x.message || x.code)); }
+    } else if (b.id === "expCopia" && sel) {
+      try { await navigator.clipboard.writeText(textoInf(sel)); st("Texto copiado."); } catch (x) { st("No se pudo copiar desde esta vista."); }
+    }
+  });
+
+  // ---------------------------------------------------------------- Configuración (qué hacer con las completadas y envío por mail)
+  const TRIGGER = "trig_01QFZoHWdLEWagE1gF5YfdPy", TZ = "America/Argentina/Buenos_Aires";
+  const DIAS = [[1, "Lun"], [2, "Mar"], [3, "Mié"], [4, "Jue"], [5, "Vie"], [6, "Sáb"], [0, "Dom"]];
+  const cronDe = env => { const [h, m] = String(env.hora || "08:30").split(":").map(Number); const d = [...(env.dias || [])].sort((a, b) => a - b); return `CRON_TZ=${TZ} ${m || 0} ${h || 0} * * ${d.length && d.length < 7 ? d.join(",") : "*"}`; };
+  function renderCfg() {
+    const c = S.cfg, e = c.envio;
+    app.innerHTML = `<section style="display:flex;flex-direction:column;gap:14px"><h2>Configuración</h2>
+      <div class="cfg"><h3 style="margin:0;font-size:15px">Seguimiento</h3>
+        <label class="chk"><input type="checkbox" id="cDejar" ${c.dejar_completadas ? "checked" : ""}>Dejar de seguir automáticamente las NV completadas (todo entregado y facturado)</label>
+        <p class="small mute">El informe del día avisa cuáles se dejaron de seguir. Las podés volver a marcar en Monitoreo.</p></div>
+      <div class="cfg"><h3 style="margin:0;font-size:15px">Informe y envío por mail</h3>
+        <p class="small mute">Los días y la hora son los del informe: ese momento se arma con la última lectura del sistema y, si el envío está activo, se manda por mail. El sistema se lee a las 7:00, así que conviene una hora posterior.</p>
+        <div><span class="small mute">Días</span><div class="dias">${DIAS.map(([n, t]) => `<label><input type="checkbox" data-dia="${n}" ${e.dias.includes(n) ? "checked" : ""}>${t}</label>`).join("")}</div></div>
+        <label class="campo" for="cHora">Hora (Buenos Aires)<input type="time" id="cHora" value="${esc(e.hora)}"></label>
+        <label class="chk"><input type="checkbox" id="cActivo" ${e.activo ? "checked" : ""}>Mandar el informe por mail</label>
+        <label class="campo" for="cMails">Destinatarios (uno por renglón o separados por coma)<textarea id="cMails" placeholder="nombre@empresa.com.ar">${esc((e.mails || []).join("\n"))}</textarea></label>
+        <div class="barra"><button class="prim" id="cGuardar">Guardar configuración</button><span class="estado" id="cEstado"></span></div></div></section>`;
+  }
+  app.addEventListener("click", async e => {
+    const b = e.target.closest("button"); if (!b || b.id !== "cGuardar") return;
+    const st = t => { $("#cEstado").textContent = t; };
+    const mails = $("#cMails").value.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean), malos = mails.filter(m => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m));
+    const dias = [...app.querySelectorAll("input[data-dia]:checked")].map(x => +x.dataset.dia), hora = $("#cHora").value || "08:30";
+    if (malos.length) return st("Revisá estos mails: " + malos.join(", "));
+    if (!dias.length) return st("Elegí al menos un día.");
+    if ($("#cActivo").checked && !mails.length) return st("Escribí al menos un destinatario o desactivá el envío.");
+    if (!S.db) return st("Esta vista no puede guardar: abrí la página desde claude.ai.");
+    S.cfg.dejar_completadas = $("#cDejar").checked; S.cfg.envio = { activo: $("#cActivo").checked, mails, dias, hora, cron: cronDe({ dias, hora }) };
+    b.disabled = true; st("Guardando…");
+    try { S.cfg.nvs = [...S.seguidas].sort(); await S.db.doc("seguimiento/config").set({ ...S.cfg, actualizado: new Date().toISOString() }); }
+    catch (x) { b.disabled = false; return st("No se pudo guardar: " + (x.message || x.code)); }
+    let aviso = "Guardado.";
+    if (S.mcp) {
+      try { await S.mcp.callTool("Claude Code Remote", "update_trigger", { trigger_id: TRIGGER, cron_expression: S.cfg.envio.cron }); aviso += " Horario aplicado a la tarea programada."; }
+      catch (x) { aviso += " El horario se aplica en la próxima corrida de la tarea (" + (x.code || "sin acceso a la tarea desde acá") + ")."; }
+    } else aviso += " El horario se aplica en la próxima corrida de la tarea.";
+    b.disabled = false; st(aviso);
+  });
 
   // ---------------------------------------------------------------- Chat (Claude con la cuenta de quien mira; consulta los datos con herramientas)
   const lim = (a, n = 60) => ({ total: a.length, filas: a.slice(0, n) });

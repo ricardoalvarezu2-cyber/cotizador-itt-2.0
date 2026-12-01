@@ -75,6 +75,13 @@ Pedido de Matías: tener la base de ITT y de Taval accesible desde cualquier lad
   - **Informes:** colección `informes/<AAAA-MM-DD>`.
   - **Chat:** capacidad `sample`, con herramientas que consultan los datos (buscar_nv, detalle_nv, buscar_compras, precio_articulo, ventas_agrupadas, informes_recientes).
   - **Datos:** `erp.json`, archivo publicado junto a la página (lo arma `seguimiento.py json`).
+- **Informe y configuración (Matías, 01-12-2026):**
+  - **Informe por NV:** cada NV abre con una introducción corta (vendedor, fecha, OC del cliente, equipos, entrega, facturación, importe) y después muestra solo sus cambios. Las NV con más cambios van primero y las demás dicen «Sin cambios».
+  - **En la página:** buscador de texto, descarga en Excel (capacidad `downloads`, SheetJS desde cdnjs) y botón para copiar el texto.
+  - **Pestaña Configuración** (`seguimiento/config`):
+    - `dejar_completadas`: deja de seguir las NV completadas, es decir, con todo entregado y facturado.
+    - `envio` = {activo, mails, dias, hora, cron}: los días y la hora son los del informe. Al guardar, la página cambia el horario de la tarea con `update_trigger` (capacidad `mcp`, Claude Code Remote); si no puede, lo aplica la tarea en su próxima corrida.
+  - **Mail:** lo manda la tarea con el conector de Gmail (`seguimiento.py mail` arma el texto y el HTML). **Pendiente:** agregar el conector de Gmail a la tarea en claude.ai; desde una sesión no se puede asignar.
 - **Historial:** `historial.py` guarda cada lectura en la rama `erp-historial` (`ultima/` y `cambios/<fecha>.json`, con altas, bajas y cambios campo por campo, sin IA). Lo que sale del período leído no cuenta como baja. Primera foto: 01-12-2026 09:01.
 - **Vínculos de una NV:** `seguimiento.py` → `vinculos`; la página aplica las mismas reglas.
   - **Seguros:** centro de costo que empieza con «NV-» (en ITT es NV-OP, p. ej. 471-1218), «NV n» en el comentario, la OP de la NV en el comentario, o la OC que cita una SC vinculada.
