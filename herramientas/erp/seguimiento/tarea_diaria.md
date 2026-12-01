@@ -34,5 +34,5 @@ escribe un resumen corto. Lo único que sale es el mail del informe, solo a los 
 7. Actualizar los datos de la página: `python herramientas/erp/seguimiento.py json --salida <scratchpad>/seg/erp.json`, copiar
    `herramientas/erp/seguimiento/pagina.html` a `<scratchpad>/seg/index.html`, `Artifact read` de la url (hace falta antes de
    publicar) y `Artifact publish` con `url`, `file_path` = index.html y `files` = {"erp.json": ruta}. Sin `capabilities`
-   (se conservan db, sample, downloads y mcp).
+   (se conservan db, sample, downloads, tts, dictation y mcp).
 8. Respuesta final de una línea: el resumen del informe, si se mandó el mail y si hubo algún error.

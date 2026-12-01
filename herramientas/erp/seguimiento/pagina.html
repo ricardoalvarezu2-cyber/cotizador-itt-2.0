@@ -202,7 +202,22 @@ mark{background:var(--warn-soft);color:inherit;padding:0 1px;border-radius:2px}
 
   // ---------------------------------------------------------------- base de la página (seguidas e informes)
   const usar = n => window.claude?.use ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
-  [S.db, S.sample, S.dl, S.mcp] = await Promise.all([usar("db"), usar("sample"), usar("downloads"), usar("mcp")]);
+  [S.db, S.sample, S.dl, S.mcp, S.tts, S.dict] = await Promise.all([usar("db"), usar("sample"), usar("downloads"), usar("mcp"), usar("tts"), usar("dictation")]);
+  // ---------------------------------------------------------------- voz: leer en voz alta (tts) y dictado (dictation)
+  S.leyendo = null;  // id del botón que está leyendo
+  if (S.tts) S.tts.onState(({ state }) => {
+    const activo = state === "speaking" || state === "starting" || state === "paused";
+    document.querySelectorAll("[data-voz]").forEach(b => { const yo = activo && b.dataset.voz === S.leyendo; b.textContent = yo ? "■ Detener lectura" : b.dataset.etq; b.setAttribute("aria-pressed", String(yo)); });
+    if (!activo) S.leyendo = null;
+  });
+  const trozos = t => { const out = []; for (const par of String(t).split(/\n+/).map(x => x.trim()).filter(Boolean)) { let x = par; while (x.length > 1900) { const k = x.lastIndexOf(" ", 1900) > 0 ? x.lastIndexOf(" ", 1900) : 1900; out.push(x.slice(0, k)); x = x.slice(k).trim(); } if (x) out.push(x); } return out; };
+  function leer(id, texto) {
+    if (!S.tts) return;
+    if (S.leyendo === id) { S.tts.stop(); return; }
+    S.leyendo = id;
+    S.tts.speak(trozos(texto).map(t => ({ text: t })), { language: "es" }).catch(() => {});
+  }
+  const btnVoz = (id, etq = "▶ Escuchar") => S.tts ? `<button type="button" data-voz="${id}" data-etq="${etq}" aria-pressed="false">${etq}</button>` : "";
   let guardadoT = null, estadoGuardado = "";
   if (S.db) {
     try { const c = await S.db.doc("seguimiento/config").get(); if (c.exists) { const x = c.data(); S.cfg = { ...CONFIG0, ...x, envio: { ...CONFIG0.envio, ...(x.envio || {}) } }; S.seguidas = new Set(S.cfg.nvs || []); } } catch (e) { estadoGuardado = "No se pudo leer qué NV seguís: " + (e.message || e.code); }
@@ -333,7 +348,7 @@ mark{background:var(--warn-soft);color:inherit;padding:0 1px;border-radius:2px}
     app.innerHTML = `<section style="display:flex;flex-direction:column;gap:12px"><h2>Informes</h2>
       <div class="inf-lista" role="group" aria-label="Fecha del informe">${S.informes.slice(0, 30).map(i => `<button data-inf="${esc(i.id)}" aria-pressed="${i.id === sel.id}">${esc(F(i.fecha))}</button>`).join("")}</div>
       <div class="barra"><label class="q">Buscar en el informe<input type="search" id="qinf" value="${esc(S.qinf || "")}" placeholder="NV, cliente, OC, proveedor, código, palabra…"></label>
-        <button id="expXls" ${S.dl && window.XLSX ? "" : "disabled"}>Descargar Excel</button><button id="expCopia">Copiar texto</button><span class="estado" id="expEstado"></span></div>
+        ${btnVoz("inf", "▶ Escuchar el informe")}<button id="expXls" ${S.dl && window.XLSX ? "" : "disabled"}>Descargar Excel</button><button id="expCopia">Copiar texto</button><span class="estado" id="expEstado"></span></div>
       <article class="inf" id="infCuerpo"></article></section>`;
     pintarInf(sel);
   }
@@ -367,6 +382,18 @@ mark{background:var(--warn-soft);color:inherit;padding:0 1px;border-radius:2px}
     }
     return out;
   }
+  // texto para escuchar: más corto que el exportado (sin códigos sueltos de más)
+  function vozInf(sel) {
+    const l = [`Informe de seguimiento del ${F(sel.fecha)}.`];
+    if (sel.texto) l.push(sel.texto);
+    l.push(sel.resumen || "");
+    for (const x of [...(sel.nvs || [])].sort((a, b) => (b.items || []).length - (a.items || []).length)) {
+      const it = x.intro || {};
+      l.push(`${x.emp} nota de venta ${x.nv}, ${it.cliente || x.cliente}. ${(x.items || []).length === 1 ? "Un cambio." : (x.items || []).length ? (x.items || []).length + " cambios." : "Sin cambios."}`);
+      for (const i of x.items || []) l.push((i.nivel === "atencion" ? "Para mirar hoy: " : "") + i.texto.replace(/ — /g, ". ").replace(/→/g, " pasa a "));
+    }
+    return l.join("\n");
+  }
   function textoInf(sel) {
     const l = [`Seguimiento de NV · informe del ${F(sel.fecha)}`, `Lectura del sistema del ${sel.leido || ""}.`, ""];
     if (sel.texto) l.push(sel.texto, "");
@@ -379,6 +406,12 @@ mark{background:var(--warn-soft);color:inherit;padding:0 1px;border-radius:2px}
     }
     return l.join("\n");
   }
+  app.addEventListener("click", e => {
+    const b = e.target.closest("[data-voz]"); if (!b) return;
+    const id = b.dataset.voz;
+    if (id === "inf") { const sel = S.informes.find(i => i.id === S.infSel) || S.informes[0]; if (sel) leer("inf", vozInf(sel)); }
+    else if (id.startsWith("msg")) { const t = S.turnos[+id.slice(3)]; if (t) leer(id, t.content); }
+  });
   app.addEventListener("input", e => { if (e.target.id === "qinf") { S.qinf = e.target.value; clearTimeout(S.tqi); S.tqi = setTimeout(() => pintarInf(S.informes.find(i => i.id === S.infSel) || S.informes[0]), 150); } });
   app.addEventListener("click", async e => {
     const b = e.target.closest("button"); if (!b) return;
@@ -487,9 +520,9 @@ Formato: fechas DD-MM-AAAA; números con punto de miles y coma decimal (1.234,56
     if (!S.sample) { app.innerHTML = `<div class="vacio"><b>El chat funciona dentro de claude.ai.</b><span>Abrí la página desde claude.ai para preguntarle a Claude sobre los datos.</span></div>`; return; }
     app.innerHTML = `<section class="chat"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline"><h2>Preguntale a Claude</h2><button id="limpiarChat">Conversación nueva</button></div>
       <p class="small mute">Consulta los datos del sistema al ${esc(S.D.leido)} con tu cuenta de Claude. Cada pregunta usa tu límite de uso.</p>
-      <div class="msgs" id="msgs">${S.turnos.map(t => `<div class="msg ${t.role === "user" ? "u" : "a"}">${esc(t.content)}</div>`).join("") || `<div class="sug">${["¿Qué OC tiene pendientes de recibir la NV 471 de ITT?", "¿Cuánto vendió cada vendedor este año, por moneda?", "¿Cuál fue el último precio de compra de una brida WN 4\" 300?", "¿Qué NV de Taval están pendientes de entrega?"].map(s => `<button data-sug="${esc(s)}">${esc(s)}</button>`).join("")}</div>`}</div>
+      <div class="msgs" id="msgs">${S.turnos.map((t, k) => t.role === "user" ? `<div class="msg u">${esc(t.content)}</div>` : `<div class="msg a">${esc(t.content)}</div>${btnVoz("msg" + k)}`).join("") || `<div class="sug">${["¿Qué OC tiene pendientes de recibir la NV 471 de ITT?", "¿Cuánto vendió cada vendedor este año, por moneda?", "¿Cuál fue el último precio de compra de una brida WN 4\" 300?", "¿Qué NV de Taval están pendientes de entrega?"].map(s => `<button data-sug="${esc(s)}">${esc(s)}</button>`).join("")}</div>`}</div>
       <label for="preg" class="small mute">Tu pregunta</label><textarea id="preg" placeholder="Por ejemplo: ¿qué SC de la NV 501 todavía no tienen OC?"></textarea>
-      <div class="barra"><button class="prim" id="enviar">Preguntar</button><button id="parar" hidden>Detener</button><span class="estado" id="chatEstado"></span></div></section>`;
+      <div class="barra"><button class="prim" id="enviar">Preguntar</button>${S.dict ? `<button type="button" id="mic" aria-pressed="false">🎤 Dictar</button>` : ""}<button id="parar" hidden>Detener</button><span class="estado" id="chatEstado"></span></div></section>`;
     $("#preg").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) preguntar(); });
   }
   const ERR = { not_granted: "No se dio permiso para usar Claude en esta página.", rate_limited: "Se llegó al límite de uso por ahora: probá en unos minutos.", cancelled: "Detenido.", prompt_too_large: "La conversación quedó muy larga: empezá una nueva.", tools_unavailable: "Claude no puede usar las herramientas de la página en esta vista." };
@@ -504,8 +537,27 @@ Formato: fechas DD-MM-AAAA; números con punto de miles y coma decimal (1.234,56
       let hist = S.turnos.slice(-12); while (hist.length && hist[0].role !== "user") hist = hist.slice(1);
       const { text } = await S.sample([{ role: "user", content: REGLAS() }, { role: "assistant", content: "Entendido." }, ...hist], { tools: conTraza, cache: false, signal: S.ctl.signal, onText: ({ text }) => { resp.textContent = text; } });
       resp.textContent = text; S.turnos.push({ role: "assistant", content: text });
+      if (S.tts) resp.insertAdjacentHTML("afterend", btnVoz("msg" + (S.turnos.length - 1)));
     } catch (e) { resp.textContent = (e.text ? e.text + "\n\n" : "") + (ERR[e.code] || "No se pudo responder (" + (e.code || "error") + ")."); S.turnos.pop(); }
     finally { traza.remove(); resp.removeAttribute("id"); S.ocupado = false; $("#enviar").disabled = false; $("#parar").hidden = true; }
+  }
+
+  // dictado: el micrófono escribe en la caja de la pregunta (start() tiene que llamarse en el mismo clic, sin esperar nada antes)
+  if (S.dict) {
+    let base = "";
+    S.dict.onPartial(({ text }) => { const box = $("#preg"); if (box) box.value = (base + " " + text).trim(); });
+    S.dict.onFinal(({ text }) => { base = (base + " " + text).trim(); const box = $("#preg"); if (box) box.value = base; });
+    S.dict.onState(({ state, reason }) => {
+      const m = $("#mic"), oyendo = state === "listening" || state === "starting";
+      if (m) { m.textContent = oyendo ? "■ Terminar dictado" : "🎤 Dictar"; m.setAttribute("aria-pressed", String(oyendo)); }
+      const st = $("#chatEstado"); if (st) st.textContent = oyendo ? "Escuchando…" : reason === "not_granted" ? "No se dio permiso para usar el micrófono." : "";
+    });
+    app.addEventListener("click", e => {
+      const m = e.target.closest("#mic"); if (!m) return;
+      if (m.getAttribute("aria-pressed") === "true") { S.dict.stop().catch(() => {}); return; }
+      base = ($("#preg")?.value || "").trim();
+      S.dict.start().catch(x => { const st = $("#chatEstado"); if (st) st.textContent = x && x.code === "not_granted" ? "No se dio permiso para usar el micrófono." : "No se pudo usar el micrófono acá."; });
+    });
   }
 
   render();
