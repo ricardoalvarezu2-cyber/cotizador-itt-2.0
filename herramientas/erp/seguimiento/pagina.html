@@ -246,6 +246,7 @@ a.nvlink{color:var(--accent);font-weight:600;text-decoration:none} a.nvlink:hove
     if (Array.isArray(x.abiertas)) S.abiertas = new Set(x.abiertas);
     if (x.infSel) S.infSel = x.infSel;
     if (Array.isArray(x.turnos)) S.turnos = x.turnos;
+    if (typeof x.borrador === "string") S.borrador = x.borrador;
     S.ultimaVista = x.vista;
   }
   try { aplicarPref(JSON.parse(localStorage.getItem(PREF_LS) || "null")); } catch (e) { /* sin almacenamiento del navegador */ }
@@ -254,7 +255,7 @@ a.nvlink{color:var(--accent);font-weight:600;text-decoration:none} a.nvlink:hove
   function recordar() {
     clearTimeout(prefT);
     prefT = setTimeout(() => {
-      const x = { f: S.f, qinf: S.qinf || "", abiertas: [...S.abiertas].slice(-30), infSel: S.infSel || "", turnos: S.turnos.slice(-20), vista: vista(), actualizado: new Date().toISOString() };
+      const x = { f: S.f, qinf: S.qinf || "", abiertas: [...S.abiertas].slice(-30), infSel: S.infSel || "", turnos: S.turnos.slice(-20), borrador: S.borrador || "", vista: vista(), actualizado: new Date().toISOString() };
       try { localStorage.setItem(PREF_LS, JSON.stringify(x)); } catch (e) { /* sin almacenamiento */ }
       if (S.db) S.db.doc(PREF).set(x).catch(() => {});
     }, 800);
@@ -624,18 +625,19 @@ Formato: fechas DD-MM-AAAA; números con punto de miles y coma decimal (1.234,56
     app.innerHTML = `<section class="chat"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline"><h2>Preguntale a Claude</h2><button id="limpiarChat">Conversación nueva</button></div>
       <p class="small mute">Consulta los datos del sistema al ${esc(S.D.leido)} con tu cuenta de Claude. Cada pregunta usa tu límite de uso.</p>
       <div class="msgs" id="msgs">${S.turnos.map((t, k) => t.role === "user" ? `<div class="msg u">${esc(t.content)}</div>` : `<div class="msg a">${esc(t.content)}</div>${btnVoz("msg" + k)}`).join("") || `<div class="sug">${["¿Qué OC tiene pendientes de recibir la NV 471 de ITT?", "¿Cuánto vendió cada vendedor este año, por moneda?", "¿Cuál fue el último precio de compra de una brida WN 4\" 300?", "¿Qué NV de Taval están pendientes de entrega?"].map(s => `<button data-sug="${esc(s)}">${esc(s)}</button>`).join("")}</div>`}</div>
-      <label for="preg" class="small mute">Tu pregunta</label><textarea id="preg" placeholder="Por ejemplo: ¿qué SC de la NV 501 todavía no tienen OC?"></textarea>
+      <label for="preg" class="small mute">Tu pregunta</label><textarea id="preg" placeholder="Por ejemplo: ¿qué SC de la NV 501 todavía no tienen OC?">${esc(S.borrador || "")}</textarea>
       <div class="barra"><button class="prim" id="enviar">Preguntar</button>${S.dict ? `<button type="button" id="mic" aria-pressed="false">🎤 Dictar</button>` : ""}<button id="parar" hidden>Detener</button><span class="estado" id="chatEstado"></span></div></section>`;
     $("#preg").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) preguntar(); });
+    $("#preg").addEventListener("input", e => { S.borrador = e.target.value; recordar(); });
   }
   const ERR = { not_granted: "No se dio permiso para usar Claude en esta página.", rate_limited: "Se llegó al límite de uso por ahora: probá en unos minutos.", cancelled: "Detenido.", prompt_too_large: "La conversación quedó muy larga: empezá una nueva.", tools_unavailable: "Claude no puede usar las herramientas de la página en esta vista." };
   async function preguntar() {
     const box = $("#preg"), q = box.value.trim(); if (!q || S.ocupado) return;
-    S.ocupado = true; box.value = ""; S.turnos.push({ role: "user", content: q });
+    S.ocupado = true; box.value = ""; S.borrador = ""; recordar(); S.turnos.push({ role: "user", content: q });
     const msgs = $("#msgs"); if (msgs.querySelector(".sug")) msgs.innerHTML = "";
     msgs.insertAdjacentHTML("beforeend", `<div class="msg u">${esc(q)}</div><div class="msg t" id="traza"></div><div class="msg a" id="resp">Pensando…</div>`);
     $("#enviar").disabled = true; $("#parar").hidden = false; S.ctl = new AbortController();
-    const t0 = Date.now(), reloj = setInterval(() => { if (resp.textContent.startsWith("Pensando")) resp.textContent = `Pensando… ${Math.round((Date.now() - t0) / 1000)} s (con consultas a los datos puede tardar hasta un minuto)`; }, 1000);
+    const t0 = Date.now(), reloj = setInterval(() => { if (resp.textContent.startsWith("Pensando")) { const seg = Math.round((Date.now() - t0) / 1000); resp.textContent = `Pensando… ${seg} s (con consultas a los datos puede tardar hasta un minuto)` + (seg >= 20 ? ". La primera vez, claude.ai pide permiso para usar Claude en esta página: fijate si hay un cartel para aceptar." : ""); } }, 1000);
     const traza = $("#traza"), resp = $("#resp"), conTraza = HERR.map(h => ({ ...h, execute: (i, c) => { traza.textContent = "Consultando: " + h.name.replace(/_/g, " ") + "…"; return h.execute(i, c); } }));
     try {
       let hist = S.turnos.slice(-12); while (hist.length && hist[0].role !== "user") hist = hist.slice(1);
