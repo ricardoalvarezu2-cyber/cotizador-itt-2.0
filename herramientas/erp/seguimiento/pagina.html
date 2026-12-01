@@ -235,7 +235,7 @@ input[type=email]:focus{border-color:var(--brand)}
   header{position:static;backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--panel)}
   .hd{min-height:60px}
   .logo{width:34px;height:34px}
-  nav{position:fixed;left:0;right:0;bottom:0;z-index:30;margin:0;border-radius:0;background:color-mix(in srgb,var(--panel) 94%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:30;margin:0;border-radius:0;background:color-mix(in srgb,var(--panel) 94%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
   nav a{flex-direction:column;gap:2px;font-size:12px;padding:6px 2px;border-radius:10px}
   nav a svg.i{width:23px;height:23px}
   nav a[aria-current="page"]{box-shadow:none;background:var(--brand-soft)}
@@ -352,6 +352,12 @@ tr.seg td.c-star{box-shadow:none}
   .sbar span{flex:1;text-align:center;padding:6px 2px;font-size:12px;white-space:normal;line-height:1.25;display:flex;align-items:center;justify-content:center}
   td.num,td.nw{white-space:normal}
 }
+.comres{overflow-x:auto}
+.comres table{width:auto;min-width:60%}
+.comres td,.comres th{white-space:nowrap}
+.comres tr.tot td{font-weight:700;border-top:2px solid var(--line)}
+#comKpis .kpi{flex-direction:column;align-items:flex-start;gap:2px}
+@media (max-width:720px){#comKpis .kpi b{font-size:18px}}
 </style>
 
 <header><div class="wrap hd">
@@ -361,6 +367,7 @@ tr.seg td.c-star{box-shadow:none}
     <a href="#monitoreo" id="n-monitoreo"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span>Monitoreo</span></a>
     <a href="#informes" id="n-informes"><svg class="i" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg><span>Informes</span></a>
     <a href="#chat" id="n-chat"><svg class="i" viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-9l-5 4V6a1 1 0 0 1 1-1z"/></svg><span>Chat</span></a>
+    <a href="#comisiones" id="n-comisiones"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M15 9.2c-.6-.9-1.7-1.4-3-1.4-1.7 0-2.9.8-2.9 2.1 0 3 6.1 1.4 6.1 4.3 0 1.3-1.3 2.1-3.1 2.1-1.4 0-2.6-.6-3.1-1.6M12 6v1.8M12 16.3V18"/></svg><span>Comisiones</span></a>
     <a href="#config" id="n-config"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>Ajustes</span></a>
   </nav>
 </div></header>
@@ -401,7 +408,7 @@ tr.seg td.c-star{box-shadow:none}
   const ENT_C = { "Entregada": "p-ok", "Entrega parcial": "p-warn", "Pendiente": "p-info", "Sin cantidad": "p-bad" };
   const info = t => `<details class="info"><summary aria-label="Más información">i</summary><div>${t}</div></details>`;
   const CONFIG0 = { nvs: [], dejar_completadas: false, envio: { activo: false, mails: [], dias: [1, 2, 3, 4, 5], hora: "08:30" } };
-  const S = { cfg: JSON.parse(JSON.stringify(CONFIG0)), D: null, nvs: [], seguidas: new Set(), f: { q: "", soloSeg: false, emp: [], ven: [], cli: [], ent: [] }, abiertas: new Set(), db: null, informes: [], infSel: null, turnos: [], sample: null, lim: 50, fOpen: false, fi: { emp: [], ven: [], cli: [], cam: [] } };
+  const S = { cfg: JSON.parse(JSON.stringify(CONFIG0)), D: null, nvs: [], seguidas: new Set(), f: { q: "", soloSeg: false, emp: [], ven: [], cli: [], ent: [] }, abiertas: new Set(), db: null, informes: [], infSel: null, turnos: [], sample: null, lim: 50, fOpen: false, fi: { emp: [], ven: [], cli: [], cam: [] }, fc: { vista: "nv", q: "", emp: [], usu: [], fac: [], cob: [], mes: [], mesc: [], cli: [] } };
 
   // ---------------------------------------------------------------- datos (erp.json, lo arma herramientas/erp/seguimiento.py) con barra de progreso
   const pb = p => { const b = $("#pb"); if (b) b.style.width = Math.max(3, Math.min(97, Math.round(p * 100))) + "%"; };
@@ -614,6 +621,7 @@ tr.seg td.c-star{box-shadow:none}
     x = JSON.parse(JSON.stringify(x));
     if (x.f) S.f = { ...S.f, ...x.f, emp: x.f.emp || [], ven: x.f.ven || [], cli: x.f.cli || [], ent: x.f.ent || [] };
     if (typeof x.qinf === "string") S.qinf = x.qinf;
+    if (x.fc) S.fc = { ...S.fc, ...x.fc };
     if (x.fi) S.fi = { emp: x.fi.emp || [], ven: x.fi.ven || [], cli: x.fi.cli || [], cam: x.fi.cam || [] };
     if (Array.isArray(x.abiertas)) S.abiertas = new Set(x.abiertas);
     if (x.infSel) S.infSel = x.infSel;
@@ -627,7 +635,7 @@ tr.seg td.c-star{box-shadow:none}
   function recordar() {
     clearTimeout(prefT);
     prefT = setTimeout(() => {
-      const x = { f: S.f, qinf: S.qinf || "", fi: S.fi, abiertas: [...S.abiertas].slice(-30), infSel: S.infSel || "", turnos: S.turnos.slice(-20), borrador: S.borrador || "", vista: vista(), actualizado: new Date().toISOString() };
+      const x = { f: S.f, qinf: S.qinf || "", fi: S.fi, fc: S.fc, abiertas: [...S.abiertas].slice(-30), infSel: S.infSel || "", turnos: S.turnos.slice(-20), borrador: S.borrador || "", vista: vista(), actualizado: new Date().toISOString() };
       try { localStorage.setItem(PREF_LS, JSON.stringify(x)); } catch (e) { /* sin almacenamiento */ }
       if (S.db) S.db.doc(PREF).set(x).catch(() => {});
     }, 800);
@@ -642,13 +650,13 @@ tr.seg td.c-star{box-shadow:none}
   }
 
   // ---------------------------------------------------------------- navegación
-  const VISTAS = ["monitoreo", "informes", "chat", "config"];
+  const VISTAS = ["monitoreo", "informes", "comisiones", "chat", "config"];
   const vista = () => location.hash.startsWith("#nv-") ? "nv" : VISTAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "monitoreo";
   function render() {
     recordar();
     for (const v of VISTAS) { const a = $("#n-" + v); if (v === vista() || (v === "monitoreo" && vista() === "nv")) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
     try { $("#atras").hidden = !(pila.length || vista() !== "monitoreo"); } catch (e) { /* todavía cargando */ }
-    ({ monitoreo: renderMon, informes: renderInf, chat: renderChat, config: renderCfg, nv: renderNV })[vista()]();
+    ({ monitoreo: renderMon, informes: renderInf, comisiones: renderCom, chat: renderChat, config: renderCfg, nv: renderNV })[vista()]();
   }
   // pila propia de pantallas (dentro de claude.ai el «atrás» del navegador no siempre vuelve a la pantalla anterior)
   const pila = []; let hashAnt = location.hash || "#monitoreo", volviendo = false;
@@ -1205,6 +1213,148 @@ tr.seg td.c-star{box-shadow:none}
     if (!ok) { b.disabled = false; return st("No se pudo guardar. Probá de nuevo."); }
     if (S.mcp) { try { await S.mcp.callTool("Claude Code Remote", "update_trigger", { trigger_id: TRIGGER, cron_expression: S.cfg.envio.cron }); } catch (x) { /* se aplica en la próxima corrida de la tarea */ } }
     b.disabled = false; st("✓ Guardado", true);
+  });
+
+  // ---------------------------------------------------------------- Comisiones (01-12-2026, pedido de Ricardo)
+  // Fuente: tabla de comisiones del sistema (% por usuario), comisión calculada en cada comprobante y lo cobrado de cada uno.
+  // Las notas de crédito restan. Comisión total de una NV = venta en US$ × % de la tabla del usuario de la NV.
+  const esUSD = m => /d[oó]lar|u\$s|usd|us\$/i.test(m || "");
+  const usdRen = r => { const imp = +r.Importe || 0, tc = +r.Cotiz_renglon > 1 ? +r.Cotiz_renglon : +r.Cotiz_cabecera > 1 ? +r.Cotiz_cabecera : 0; return esUSD(r.Moneda) ? imp : tc ? imp / tc : null; };
+  let COM = null;
+  function armarCom() {
+    if (COM) return COM;
+    const comp = [], nvs = [];
+    for (const emp of EMPS) {
+      const pct = {}; for (const r of tabla(emp, "vco")) if (r.Comision_vta !== "") pct[r.Vendedor] = +r.Comision_vta;
+      const hayCob = !!S.D.emp[emp]?.cob, cob = new Map();
+      for (const r of tabla(emp, "cob")) { const a = Math.abs, q = Math.max(a(+r.Total_pesos) ? a(+r.Cobrado_pesos) / a(+r.Total_pesos) : 0, a(+r.Total_mda1) ? a(+r.Cobrado_mda1) / a(+r.Total_mda1) : 0, a(+r.Total_mda2) ? a(+r.Cobrado_mda2) / a(+r.Total_mda2) : 0); cob.set(r.Id_comprobante, { q: Math.min(q, 1), ult: r.Ultimo_cobro }); }
+      const cDe = new Map();
+      for (const r of tabla(emp, "cfa")) {
+        const sg = /^NC/i.test(r.Comprobante) ? -1 : 1, base = (+r.Base || 0) * sg, com = (+r.Comision || 0) * sg, pa = base ? Math.round(com / base * 10000) / 100 : null, pt = r.Vendedor in pct ? pct[r.Vendedor] : null;
+        const c = { emp, id: r.Id_comprobante, fecha: r.Fecha, mes: String(r.Fecha).slice(0, 7), comp: r.Comprobante, tipo: sg < 0 ? "Nota de crédito" : /^ND/i.test(r.Comprobante) ? "Nota de débito" : "Factura", num: String(+r.Numero || r.Numero),
+          cliente: tc(r.Cliente), usuario: r.Vendedor || "(sin vendedor)", base, com, comP: (+r.Comision_pesos || 0) * sg, pa, pt, nv: [],
+          control: pt == null ? "Usuario sin % en la tabla" : pa != null && Math.abs(pa - pt) > 0.01 ? "Difiere de la tabla" : "OK" };
+        const k = cob.get(c.id);
+        if (!hayCob) { c.cobro = "Sin dato de cobro"; c.q = null; }
+        else if (sg < 0) { c.cobro = "No aplica (NC)"; c.q = 1; }
+        else if (!k) { c.cobro = "Sin cobrar"; c.q = 0; }
+        else { c.q = k.q; c.ult = k.ult; c.cobro = k.q >= 0.99 ? "Cobrada" : k.q > 0.01 ? "Cobro parcial" : "Sin cobrar"; }
+        c.comC = c.q == null ? null : Math.round(c.com * c.q * 100) / 100;
+        c.mesc = c.cobro === "Cobrada" && c.ult ? String(c.ult).slice(0, 7) : "";
+        comp.push(c); cDe.set(c.comp + "|" + c.num, c);
+      }
+      // NV: venta, facturado (renglones con factura) y reparto de cada comprobante entre sus NV según el importe de sus renglones
+      const renId = new Map(), porNV = new Map();
+      for (const n of S.nvs.filter(x => x.emp === emp)) {
+        const x = { emp, clave: n.clave, nv: n.nv, fecha: n.fecha, mes: String(n.fecha).slice(0, 7), cliente: n.cli, usuario: n.vendedor, pt: n.vendedor in pct ? pct[n.vendedor] : null, venta: 0, sinUSD: 0, fact: 0, comF: 0, comC: 0, facturas: [] };
+        for (const r of n.ren) { renId.set(r.Id_renglon, { r, nv: n.nv }); const u = usdRen(r); if (u == null) { if (+r.Importe) x.sinUSD++; } else { x.venta += u; if (r._fac.length) x.fact += u; } }
+        porNV.set(n.nv, x); nvs.push(x);
+      }
+      const renDe = new Map();
+      for (const r of tabla(emp, "fcl")) { const k = r.Comprobante + "|" + String(+r.Numero || r.Numero); (renDe.get(k) || renDe.set(k, new Set()).get(k)).add(r.Id_renglon_NV); }
+      for (const [k, ids] of renDe) {
+        const c = cDe.get(k); if (!c) continue;
+        const pesos = new Map(); let tot = 0;
+        for (const id of ids) { const v = renId.get(id); if (!v) continue; const w = Math.abs(+v.r.Importe || 0) || 1; pesos.set(v.nv, (pesos.get(v.nv) || 0) + w); tot += w; }
+        for (const [nv, w] of pesos) { const x = porNV.get(nv), q = w / tot; x.comF += c.com * q; x.comC += (c.comC || 0) * q; x.facturas.push(c.comp + " " + c.num); c.nv.push(nv); }
+      }
+      for (const x of porNV.values()) {
+        const r2 = v => Math.round(v * 100) / 100;
+        x.venta = r2(x.venta); x.fact = r2(x.fact); x.comF = r2(x.comF); x.comC = r2(x.comC);
+        x.comT = x.pt == null ? null : r2(x.venta * x.pt / 100); x.pend = x.comT == null ? null : r2(x.comT - x.comF);
+        x.avance = x.venta ? Math.round(x.fact / x.venta * 1000) / 10 : null;
+        x.facEst = !x.fact ? "Sin facturar" : x.fact < x.venta * 0.995 ? "Facturada parcial" : "Facturada";
+        x.cobro = !hayCob ? "Sin dato de cobro" : !x.comF ? "Sin comisión facturada" : x.comC >= x.comF * 0.99 ? "Todo cobrado" : x.comC > 0 ? "Cobro parcial" : "Nada cobrado";
+      }
+    }
+    comp.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+    nvs.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || +b.nv - +a.nv);
+    return (COM = { comp, nvs, hayCob: EMPS.some(e => S.D.emp[e]?.cob), hayDatos: EMPS.some(e => S.D.emp[e]?.cfa) });
+  }
+  const FCOM = {
+    nv: [["emp", "Empresa", x => EMPN(x.emp)], ["usu", "Usuario", x => x.usuario], ["fac", "Facturación", x => x.facEst], ["cob", "Cobro", x => x.cobro], ["mes", "Mes de la NV", x => x.mes], ["cli", "Cliente", x => x.cliente || "(sin dato)"]],
+    fa: [["emp", "Empresa", x => EMPN(x.emp)], ["usu", "Usuario", x => x.usuario], ["mes", "Mes de factura", x => x.mes], ["cob", "Cobro", x => x.cobro], ["mesc", "Mes de cobro", x => x.mesc || "(sin cobrar)"], ["fac", "Comprobante", x => x.tipo], ["cli", "Cliente", x => x.cliente || "(sin dato)"]],
+  };
+  const mesV = m => m ? m.split("-").reverse().join("-") : m;
+  const dispCom = (k, v) => (k === "mes" || k === "mesc") ? mesV(v) : v;
+  function comFiltradas() {
+    const C = armarCom(), v = S.fc.vista === "fa" ? "fa" : "nv", rows = v === "fa" ? C.comp : C.nvs, q = S.fc.q || "";
+    return rows.filter(x => {
+      for (const [k, , fn] of FCOM[v]) if ((S.fc[k] || []).length && !S.fc[k].includes(fn(x))) return false;
+      if (q.trim()) { const t = norm(v === "fa" ? `${x.comp} ${x.num} ${x.cliente} ${x.usuario} nv ${x.nv.join(" nv ")}` : `nv ${x.nv} ${x.cliente} ${x.usuario} ${x.facturas.join(" ")}`); if (!coincideBusq(t, q, "similar")) return false; }
+      return true;
+    });
+  }
+  function msCom(v, k, etq, fn) {
+    const C = armarCom(), ops = [...new Set((v === "fa" ? C.comp : C.nvs).map(fn).concat(S.fc[k] || []))].sort((a, b) => (k === "mes" || k === "mesc") ? String(b).localeCompare(String(a)) : String(a).localeCompare(String(b), "es", { numeric: true })), sel = S.fc[k] || [];
+    return `<div class="ms"><span>${etq}</span><details data-cm="${k}"><summary class="${sel.length ? "on" : ""}">${esc(!sel.length ? "Todos" : sel.length === 1 ? dispCom(k, sel[0]) : sel.length + " elegidos")}</summary><div class="mspop">
+      ${ops.length > 8 ? `<input type="search" class="msq" placeholder="Buscar…" aria-label="Buscar en ${esc(etq)}">` : ""}
+      <div class="msbar"><button type="button" data-cmall="${k}">Marcar visibles</button><button type="button" data-cmnone="${k}">Limpiar</button></div>
+      <div class="mslist">${ops.map(o => `<label><input type="checkbox" data-cmk="${k}" value="${esc(o)}" ${sel.includes(o) ? "checked" : ""}>${esc(dispCom(k, o))}</label>`).join("")}</div></div></details></div>`;
+  }
+  const US = v => v == null ? "—" : "US$ " + N(v);
+  const CBO = { "Cobrada": "p-ok", "Todo cobrado": "p-ok", "Cobro parcial": "p-warn", "Sin cobrar": "p-bad", "Nada cobrado": "p-bad", "Facturada": "p-ok", "Facturada parcial": "p-warn", "Sin facturar": "p-info", "OK": "p-ok", "Difiere de la tabla": "p-bad", "Usuario sin % en la tabla": "p-warn" };
+  function renderCom() {
+    const C = armarCom(), v = S.fc.vista === "fa" ? "fa" : "nv";
+    if (!C.hayDatos) { app.innerHTML = `<section class="stack"><div class="cp"><div class="bc">Comisiones</div></div><div class="vacio"><b>Todavía no llegaron los datos de comisiones.</b><span>Se leen del sistema con ACTUALIZAR.bat (versión del 01-12-2026 o posterior) y llegan con la próxima actualización de la página.</span></div></section>`; return; }
+    const nf = FCOM[v].filter(([k]) => (S.fc[k] || []).length).length;
+    app.innerHTML = `<section class="stack">
+      <div class="cp"><div class="bc">Comisiones</div><span class="cuenta" id="comCuenta"></span></div>
+      <div class="toolbar">
+        <div class="segm" role="group" aria-label="Ver"><button type="button" data-cmv="nv" aria-pressed="${v === "nv"}">Por NV</button><button type="button" data-cmv="fa" aria-pressed="${v === "fa"}">Por factura</button></div>
+        <label class="search">${SVG.search}<input type="search" id="qcom" value="${esc(S.fc.q || "")}" placeholder="${v === "fa" ? "Buscar comprobante, cliente, NV…" : "Buscar NV, cliente, factura…"}" aria-label="Buscar"></label>
+        <button type="button" id="comXls" ${S.dl && window.XLSX ? "" : "disabled"}>${SVG.xls}Excel</button>
+        ${nf || S.fc.q ? `<button type="button" id="comBorrar" class="borrar">✕ Borrar filtros</button>` : ""}
+      </div>
+      <div class="filtros open" id="comFiltros">${FCOM[v].map(([k, e, fn]) => msCom(v, k, e, fn)).join("")}</div>
+      <div id="comKpis"></div><div id="comRes"></div><div id="comTabla"></div>
+      <p class="small mute">${v === "nv" ? "Comisión total = venta de la NV en US$ sin IVA × % de la tabla de comisiones del sistema para el usuario de la NV. Facturada y cobrada salen de los comprobantes de esa NV (una factura de varias NV se reparte según el importe de sus renglones)." : "Comisión que calcula el sistema en cada comprobante; las notas de crédito restan. «Cobrada» = comisión × la parte del comprobante que ya pagó el cliente."}${C.hayCob ? "" : " El cobro de los clientes todavía no llegó: se lee con la próxima actualización del sistema."}</p>
+    </section>`;
+    pintarCom();
+  }
+  function pintarCom() {
+    recordar();
+    const v = S.fc.vista === "fa" ? "fa" : "nv", rows = comFiltradas(), tot = (f) => rows.reduce((s, x) => s + (x[f] || 0), 0);
+    const cu = $("#comCuenta"); if (cu) cu.textContent = `${N(rows.length, 0)} ${v === "fa" ? "comprobantes" : "NV"}`;
+    const k = (t, val, cls = "") => `<div class="kpi ${cls}"><b>${esc(val)}</b><span>${t}</span></div>`;
+    $("#comKpis").innerHTML = v === "nv"
+      ? `<div class="kpis">${k("Venta US$ s/IVA", N(tot("venta")), "k-brand")}${k("Comisión total", N(tot("comT")))}${k("Comisión facturada", N(tot("comF")), "k-info")}${k("Comisión cobrada", N(tot("comC")), "k-amber")}</div><p class="small" style="margin-top:6px">Por facturar: <b>${US(tot("pend"))}</b> · Facturada sin cobrar: <b>${armarCom().hayCob ? US(tot("comF") - tot("comC")) : "sin datos de cobro todavía"}</b></p>`
+      : `<div class="kpis">${k("Base US$ s/IVA", N(tot("base")), "k-brand")}${k("Comisión US$", N(tot("com")))}${k("Comisión cobrada", N(tot("comC")), "k-amber")}${k("Comisión en $", N(tot("comP")), "k-info")}</div>`;
+    // resumen por mes y usuario (mes de la NV o de la factura)
+    const us = [...new Set(rows.map(x => x.usuario))].sort(), M = new Map(), campo = v === "nv" ? "comT" : "com";
+    for (const x of rows) { const m = M.get(x.mes) || M.set(x.mes, { t: 0, c: 0 }).get(x.mes); m[x.usuario] = (m[x.usuario] || 0) + (x[campo] || 0); m.t += x[campo] || 0; m.c += x.comC || 0; }
+    const ms = [...M.keys()].sort().reverse();
+    $("#comRes").innerHTML = rows.length ? `<details class="card" ${S.fc.resAb === false ? "" : "open"} id="comResDet"><summary><b>${v === "nv" ? "Comisión total por mes de la NV" : "Comisión por mes de factura"} y usuario (US$)</b></summary><div class="comres"><table><thead><tr><th>Mes</th>${us.map(u => `<th class="n">${esc(u)}</th>`).join("")}<th class="n">Total</th><th class="n">Cobrada</th></tr></thead><tbody>
+      ${ms.map(m => `<tr><td>${esc(mesV(m))}</td>${us.map(u => `<td class="n num">${M.get(m)[u] ? N(M.get(m)[u]) : ""}</td>`).join("")}<td class="n num"><b>${N(M.get(m).t)}</b></td><td class="n num">${N(M.get(m).c)}</td></tr>`).join("")}
+      <tr class="tot"><td>Total</td>${us.map(u => `<td class="n num">${N(ms.reduce((s, m) => s + (M.get(m)[u] || 0), 0))}</td>`).join("")}<td class="n num">${N(ms.reduce((s, m) => s + M.get(m).t, 0))}</td><td class="n num">${N(ms.reduce((s, m) => s + M.get(m).c, 0))}</td></tr></tbody></table></div></details>` : "";
+    const muestra = rows.slice(0, S.comLim || 100);
+    const cols = v === "nv" ? [
+      { l: "NV", f: x => `<a class="nvlink" href="#nv-${esc(x.emp)}-${esc(x.nv)}"><span class="emp">${esc(EMPN(x.emp))}</span>${esc(x.nv)}</a>` }, { l: "Fecha", m: 1, f: x => esc(F(x.fecha)) }, { l: "Cliente", f: x => esc(x.cliente) }, { l: "Usuario", f: x => esc(x.usuario) },
+      { l: "% tabla", n: 1, m: 1, f: x => x.pt == null ? "—" : N(x.pt) + " %" }, { l: "Venta US$", n: 1, m: 1, f: x => N(x.venta) + (x.sinUSD ? ` <span class="sub">+${x.sinUSD} sin cotización</span>` : "") }, { l: "Comisión total", n: 1, m: 1, f: x => x.comT == null ? "—" : N(x.comT) },
+      { l: "Facturado", n: 1, m: 1, f: x => N(x.fact) + (x.avance != null ? ` <span class="sub">${N(x.avance)} %</span>` : "") }, { l: "Com. facturada", n: 1, m: 1, f: x => N(x.comF) }, { l: "Com. cobrada", n: 1, m: 1, f: x => N(x.comC) }, { l: "Por facturar", n: 1, m: 1, f: x => x.pend == null ? "—" : N(x.pend) },
+      { l: "Facturación", f: x => pill(x.facEst, CBO[x.facEst] || "") }, { l: "Cobro", f: x => pill(x.cobro, CBO[x.cobro] || "") }]
+      : [{ l: "Comprobante", f: x => `${esc(x.comp)} ${esc(x.num)}` }, { l: "Fecha", m: 1, f: x => esc(F(x.fecha)) }, { l: "NV", f: x => x.nv.map(n => `<a class="nvlink" href="#nv-${esc(x.emp)}-${esc(n)}">${esc(n)}</a>`).join(", ") || "—" }, { l: "Cliente", f: x => esc(x.cliente) }, { l: "Usuario", f: x => esc(x.usuario) },
+      { l: "% aplicado", n: 1, m: 1, f: x => x.pa == null ? "—" : N(x.pa) + " %" }, { l: "Base US$", n: 1, m: 1, f: x => N(x.base) }, { l: "Comisión US$", n: 1, m: 1, f: x => N(x.com) }, { l: "Comisión $", n: 1, m: 1, f: x => N(x.comP) },
+      { l: "Cobro", f: x => pill(x.cobro, CBO[x.cobro] || "") + (x.ult ? ` <span class="sub">${esc(F(x.ult))}</span>` : "") }, { l: "Com. cobrada", n: 1, m: 1, f: x => x.comC == null ? "—" : N(x.comC) }, { l: "Control", f: x => pill(x.control, CBO[x.control] || "") }];
+    $("#comTabla").innerHTML = rows.length ? rt(cols, muestra) + (rows.length > muestra.length ? `<div class="mas"><button type="button" id="comMas">Ver más · quedan ${N(rows.length - muestra.length, 0)}</button></div>` : "") : `<div class="vacio"><b>Nada coincide con los filtros.</b></div>`;
+  }
+  app.addEventListener("change", e => { const el = e.target; if (!el.dataset.cmk) return; const det = el.closest("details"), k = det.dataset.cm; S.fc[k] = [...det.querySelectorAll("input[data-cmk]:checked")].map(x => x.value); const sm = det.querySelector("summary"); sm.textContent = !S.fc[k].length ? "Todos" : S.fc[k].length === 1 ? dispCom(k, S.fc[k][0]) : S.fc[k].length + " elegidos"; sm.classList.toggle("on", S.fc[k].length > 0); S.comLim = 100; pintarCom(); });
+  app.addEventListener("input", e => { if (e.target.id === "qcom") { S.fc.q = e.target.value; S.comLim = 100; clearTimeout(S.tqc); S.tqc = setTimeout(pintarCom, 200); } });
+  app.addEventListener("toggle", e => { if (e.target.id === "comResDet") { S.fc.resAb = e.target.open; recordar(); } }, true);
+  app.addEventListener("click", async e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.cmv) { S.fc.vista = b.dataset.cmv; S.comLim = 100; renderCom(); }
+    else if (b.dataset.cmall !== undefined || b.dataset.cmnone !== undefined) { const det = b.closest("details"), todas = b.dataset.cmall !== undefined; det.querySelectorAll(".mslist label").forEach(l => { const c = l.querySelector("input"); if (todas) { if (!l.hidden) c.checked = true; } else c.checked = false; }); det.querySelector("input[data-cmk]")?.dispatchEvent(new Event("change", { bubbles: true })); if (!det.querySelector("input[data-cmk]")) pintarCom(); }
+    else if (b.id === "comBorrar") { S.fc = { ...S.fc, q: "", emp: [], usu: [], fac: [], cob: [], mes: [], mesc: [], cli: [] }; S.comLim = 100; renderCom(); toast("Filtros borrados."); }
+    else if (b.id === "comMas") { S.comLim = (S.comLim || 100) + 200; pintarCom(); }
+    else if (b.id === "comXls") {
+      const v = S.fc.vista === "fa" ? "fa" : "nv", rows = comFiltradas();
+      const aoa = v === "nv" ? [["Empresa", "NV", "Fecha NV", "Cliente", "Usuario", "% tabla", "Venta US$ s/IVA", "Comisión total US$", "Facturado US$", "Avance %", "Comisión facturada US$", "Comisión cobrada US$", "Comisión por facturar US$", "Facturación", "Cobro", "Comprobantes"]].concat(rows.map(x => [EMPN(x.emp), +x.nv, F(x.fecha), x.cliente, x.usuario, x.pt, x.venta, x.comT, x.fact, x.avance, x.comF, x.comC, x.pend, x.facEst, x.cobro, x.facturas.join(", ")]))
+        : [["Empresa", "Fecha", "Comprobante", "Número", "NV", "Cliente", "Usuario", "% aplicado", "% tabla", "Base US$ s/IVA", "Comisión US$", "Comisión $", "Cobro", "Último cobro", "Comisión cobrada US$", "Control"]].concat(rows.map(x => [EMPN(x.emp), F(x.fecha), x.comp, +x.num || x.num, x.nv.join(", "), x.cliente, x.usuario, x.pa, x.pt, x.base, x.com, x.comP, x.cobro, F(x.ult || ""), x.comC, x.control]));
+      try { const ws = XLSX.utils.aoa_to_sheet(aoa), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Comisiones");
+        await S.dl.save({ filename: `Comisiones ${v === "nv" ? "por NV" : "por factura"} ${F(new Date().toISOString().slice(0, 10))}.xlsx`, data: new Blob([XLSX.write(wb, { type: "array", bookType: "xlsx" })]) }); toast("Excel descargado."); }
+      catch (x) { toast(x && x.code === "declined" ? "Descarga cancelada." : "No se pudo descargar."); }
+    }
   });
 
   // ---------------------------------------------------------------- Chat (Claude con la cuenta de quien mira; consulta los datos con herramientas)

@@ -28,7 +28,8 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(AQUI))
 EMPRESAS = ['ITT', 'TAVAL']
 ARCH = {'vt': 'ventas_nv.tsv', 'sc': 'solicitudes.tsv', 'oc': 'ordenes_compra.tsv', 'rem': 'remitos.tsv',
-        'rcl': 'remitos_clientes.tsv', 'fcl': 'facturas_clientes.tsv', 'fl': 'formulas.tsv', 'pr': 'precios.tsv'}
+        'rcl': 'remitos_clientes.tsv', 'fcl': 'facturas_clientes.tsv', 'fl': 'formulas.tsv', 'pr': 'precios.tsv',
+        'vco': 'vendedores_comision.tsv', 'cfa': 'comisiones_facturas.tsv', 'cob': 'cobros_facturas.tsv'}  # comisiones, 01-12-2026
 FUERTES = ('centro de costo', 'comentario', 'OP', 'SC')
 
 
