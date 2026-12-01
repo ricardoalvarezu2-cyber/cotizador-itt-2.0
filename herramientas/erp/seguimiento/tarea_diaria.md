@@ -12,10 +12,16 @@ es el `erp.json` publicado junto a la página; cada corrida compara la lectura n
 nuevo, que queda como foto para la próxima.
 
 ## Modo de la corrida
-Mirar si el pedido trae un texto extra (las corridas lanzadas desde la página lo agregan después del prompt):
-- Dice **«MAIL DE PRUEBA»** → modo **prueba** (sección de abajo). No hacer nada más.
-- Dice **«NO mandes el mail»** → modo **manual**: todo igual que el normal, pero sin mandar el mail.
-- Sin texto extra → modo **normal**.
+**Cómo llega el texto extra (comprobado el 01-12-2026):** en una corrida lanzada desde la página (`fire_trigger` con texto), el
+prompt llega como primer mensaje y el texto extra llega **después, como un segundo mensaje** (`<routine-fire-payload>`), recién
+cuando termina el primer turno. En el primer turno no se puede saber si hay texto extra. Por eso:
+- **Primer mensaje (el prompt):** mirar la hora de Buenos Aires. Si hoy es uno de `envio.dias` y la hora está entre `envio.hora` y
+  45 minutos después, es la **corrida programada → modo normal**. Si no, **no hacer nada**: responder «Corrida fuera de horario:
+  espero el pedido de la página» y terminar el turno (el pedido llega enseguida como mensaje siguiente).
+- **Mensaje con `<routine-fire-payload>`** (el prompt de la tarea autoriza seguirlo para elegir el modo):
+  - Dice **«MAIL DE PRUEBA»** → modo **prueba** (sección de abajo). No hacer nada más.
+  - Dice **«NO mandes el mail»** → modo **manual**: todo igual que el normal, pero sin mandar el mail.
+- En modo normal, no mandar el mail si el informe de hoy ya tiene `"mail"` que empieza con «Enviado a» (no repetir).
 
 ## Modo normal y manual
 1. Clonar el repositorio público, sin pedir permisos: `git clone https://github.com/ricardoalvarezu2-cyber/cotizador-itt-2.0.git`

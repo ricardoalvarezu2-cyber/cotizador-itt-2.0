@@ -541,3 +541,8 @@ Un subagente comparó 2.506 precios contra sus originales (`auditorias/2026-10-2
   - el método está en `conocimiento/metodo_planilla_verificada.md`, con un script reproducible (COT26-0330-004) y `herramientas/excel_filas.py` con su prueba.
 - **Lección:** toda planilla que se entrega va también al repositorio, con el script que la arma. "Entregada fuera del repo" no puede pasar, porque es la regla de no perder información.
 - **Sin auditar:** regla de ahorro de tokens del 25-11-2026.
+
+## 01-12-2026 · Seguimiento de NV: el texto de la página llega como segundo mensaje
+- **Qué pasó:** la corrida «Buscar actualización» (fire_trigger con texto «NO mandes el mail») corrió primero en modo normal: el texto extra llega como un segundo mensaje, después de que termina el primer turno. Si la tarea hubiera tenido Gmail, habría mandado el mail.
+- **Corrección:** el primer turno solo trabaja si es la hora programada (envio.hora a +45 min, envio.dias); si no, espera el mensaje de la página, que decide el modo. Tampoco se repite el mail si el informe de hoy ya dice «Enviado a». En `seguimiento/tarea_diaria.md` y en el prompt de la tarea.
+- **Además:** las sesiones de tareas programadas no pueden subir al repo ni tienen herramientas de tareas (no pueden cambiar su propio horario) ni Gmail salvo que se agregue el conector a la tarea desde claude.ai.
