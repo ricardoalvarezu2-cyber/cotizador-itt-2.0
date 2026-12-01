@@ -48,8 +48,8 @@ $errores = @()
 $avisos = @()   # lecturas opcionales que fallaron: se informan pero no frenan la subida
 
 $BLOQUES = [ordered]@{
-  sc  = @{ arch = 'solicitudes.tsv';    enc = 'N_SC','Fecha','Comentario','Centro_costo','Baja','Final','Usuario_ingreso','Usuario_autorizo','Id_renglon','Codigo','Descripcion','Unidad','Cant_pedida','Cant_autorizada','Cant_en_OC','Fecha_limite','Rechazado','Concepto' }
-  oc  = @{ arch = 'ordenes_compra.tsv'; enc = 'N_OC','Fecha','Cod_proveedor','Proveedor','Comentario','Baja','Aut_tecnica','Fecha_aut','Aut_importe','Total','Comprador','Id_renglon','Codigo','Descripcion','Unidad','Cantidad','Recibido','Final','Entrega','Precio','Importe','Moneda','Centro_costo','Comentario_renglon','Cotiz_renglon','Cotiz_cabecera' }
+  sc  = @{ arch = 'solicitudes.tsv';    enc = 'N_SC','Fecha','Comentario','Centro_costo','Baja','Final','Usuario_ingreso','Usuario_autorizo','Id_renglon','Codigo','Descripcion','Unidad','Cant_pedida','Cant_autorizada','Cant_en_OC','Fecha_limite','Rechazado','Concepto','Tipo','Tipo_desc' }
+  oc  = @{ arch = 'ordenes_compra.tsv'; enc = 'N_OC','Fecha','Cod_proveedor','Proveedor','Comentario','Baja','Aut_tecnica','Fecha_aut','Aut_importe','Total','Comprador','Id_renglon','Codigo','Descripcion','Unidad','Cantidad','Recibido','Final','Entrega','Precio','Importe','Moneda','Centro_costo','Comentario_renglon','Cotiz_renglon','Cotiz_cabecera','Tipo','Tipo_desc' }
   rem = @{ arch = 'remitos.tsv';        enc = 'Id_renglon_OC','N_remito','Fecha' }
   pr  = @{ arch = 'precios.tsv';        enc = 'Codigo','Fecha','N_OC','Proveedor','Cantidad','Importe','Moneda','Cotiz_renglon','Cotiz_cabecera','Descripcion','Unidad','Orden' }
   vt  = @{ arch = 'ventas_nv.tsv';      enc = 'N_NV','Fecha','Cliente','OC_cliente','Codigo','Descripcion','Cantidad','Precio','Importe','Moneda','Cotiz_renglon','Cotiz_cabecera','Entrega','Entregado','Tiene_formula','Leyenda','Item','Vendedor','Id_renglon' }
@@ -165,7 +165,7 @@ SELECT CAST(c.Numero_SoliCab AS bigint) % 1000000, c.Fecha_SoliCab, c.Comentario
  c.Baja_SoliCab, c.Final_SoliCab, ui.Usuario, ua.Usuario,
  d.Regis_SoliDet, a.CodInternoArti,
  CASE WHEN d.UsoDescri_SoliDet = 0 OR d.DescripcionArti_SoliDet IS NULL OR d.DescripcionArti_SoliDet = '' THEN a.DescripcionArti ELSE d.DescripcionArti_SoliDet END,
- um.DescrUniMed, d.CantSoli1_SoliDet, d.CantAuto1_SoliDet, d.CantOCpra1_SoliDet, d.FechaLimite_SoliDet, d.Rechazado_SoliDet, co.DescrConceOpe
+ um.DescrUniMed, d.CantSoli1_SoliDet, d.CantAuto1_SoliDet, d.CantOCpra1_SoliDet, d.FechaLimite_SoliDet, d.Rechazado_SoliDet, co.DescrConceOpe, cpb.Abreviatura, cpb.Descripcion
 FROM SolicitudCompraDet d
 JOIN SolicitudCompraCab c ON c.Regis_SoliCab = d.Regis_SoliCab
 LEFT JOIN Articulo a ON a.Regis_Arti = d.Regis_Arti
@@ -174,6 +174,7 @@ LEFT JOIN CentrosCostos cc ON cc.Regis_CCo = c.Regis_CCo
 LEFT JOIN Usuarios ui ON ui.Regis_Usu = c.Regis_UsuIng
 LEFT JOIN Usuarios ua ON ua.Regis_Usu = c.Regis_UsuAuto
 LEFT JOIN ConceptoOperacion co ON co.Regis_ConceOpe = d.Regis_ConceOpe
+LEFT JOIN Comprobante cpb ON cpb.Regis_Com = c.Regis_Com  -- SC o SCE (compras del exterior), 01-12-2026
 WHERE c.Fecha_SoliCab >= '$desdeSQL'
 ORDER BY c.Numero_SoliCab, d.Regis_SoliDet
 "@
@@ -184,7 +185,7 @@ SELECT o.Numero_OrdCpCab, o.Fecha_OrdCpCab, p.CodigoProve, p.RazonSocialProve, o
  d.Regis_OrdCpDet, a.CodInternoArti,
  CASE WHEN d.UsoDescri_OrdCpDet = 0 OR d.DescripcionArti_OrdCpDet IS NULL OR d.DescripcionArti_OrdCpDet = '' THEN a.DescripcionArti ELSE d.DescripcionArti_OrdCpDet END,
  um.DescrUniMed, d.Cant1_OrdCpDet, d.CanRec1_OrdCpDet, d.Final_OrdCpDet, d.FechaEntrega_OrdCpDet, d.PrFinal_OrdCpDet, d.ImpoTotal_OrdCpDet,
- m.Descr_Mda, cc.DescrCtroCosto, d.Comentario_OrdCpDet, d.Cotizacion_OrdCpDet, o.CotizMda1_OrdCpCab
+ m.Descr_Mda, cc.DescrCtroCosto, d.Comentario_OrdCpDet, d.Cotizacion_OrdCpDet, o.CotizMda1_OrdCpCab, cpb.Abreviatura, cpb.Descripcion
 FROM OrdenCompraDet d
 JOIN OrdenCompraCab o ON o.Regis_OrdCpCab = d.Regis_OrdCpCab
 LEFT JOIN Proveedor p ON p.Regis_Prove = o.Regis_Prove
@@ -195,6 +196,7 @@ LEFT JOIN Articulo a ON a.Regis_Arti = d.Regis_Arti
 LEFT JOIN UnidadMedida um ON um.Regis_UniMed = a.Regis_UniMedPri
 LEFT JOIN Moneda m ON m.Regis_Mda = d.Regis_Mda
 LEFT JOIN CentrosCostos cc ON cc.Regis_CCo = d.Regis_CCo
+LEFT JOIN Comprobante cpb ON cpb.Regis_Com = o.Regis_Com  -- tipo de OC (local o exterior)
 WHERE o.Fecha_OrdCpCab >= '$desdeSQL'
 ORDER BY o.Numero_OrdCpCab, d.Regis_OrdCpDet
 "@

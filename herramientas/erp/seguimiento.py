@@ -65,12 +65,26 @@ def cargar(ref, prefijo=''):
     return d
 
 
+def tipo_sc(r):
+    """SC o SCE (compras del exterior), según el comprobante de la solicitud (columna Tipo, desde el 01-12-2026)."""
+    return 'SCE' if re.search(r'SCE|EXT|IMPO', (r.get('Tipo') or '') + ' ' + (r.get('Tipo_desc') or ''), re.I) else 'SC'
+
+
+def clave_sc(r):
+    """Las SCE se numeran aparte: su clave es "SCE n"; la de una SC es solo el número."""
+    n = str(int(float(r.get('N_SC') or 0)))
+    return 'SCE ' + n if tipo_sc(r) == 'SCE' else n
+
+
 def scs_citadas(texto):
-    """Números de SC o NV citados ("SC 2693", "SC 2693, 94 y 95"), como scsDe de la planilla."""
+    """SC o NV citadas ("SC 2693", "SC 2693, 94 y 95", "SCE 45"), como scsDe de la planilla."""
     out = set()
-    for m in re.finditer(r'(?:SC|NV)\s*([\d\s,y\-]+)', texto or '', re.I):
+    for m in re.finditer(r'(SCE|SC|NV)\s*([\d\s,y\-]+)', texto or '', re.I):
+        if m.group(1).upper() == 'SCE':
+            out.update('SCE ' + str(int(n)) for n in re.findall(r'\d+', m.group(2)))
+            continue
         base = None
-        for n in re.findall(r'\d+', m.group(1)):
+        for n in re.findall(r'\d+', m.group(2)):
             if len(n) == 4 and n[0] == '2':
                 base = n; out.add(n)
             elif len(n) == 2 and base and int(base[:2] + n) > int(base):
@@ -112,7 +126,7 @@ def vinculos(d, emp, nv):
         if v:
             sc[r['Id_renglon']] = v
             if v in FUERTES:
-                scs_n.add(str(int(r['N_SC'] or 0)))
+                scs_n.add(clave_sc(r))
     oc = {}
     for r in D['oc']:
         v = por(r, [r['Comentario'], r['Comentario_renglon']])
@@ -217,8 +231,9 @@ def informe(config, cambios, d):
         for c in C.get('solicitudes.tsv', []):
             v = V['sc'].get(c['clave'])
             if v:
-                que = {'alta': 'SC nueva', 'baja': 'SC dada de baja', 'cambio': 'Cambió la SC'}[c['tipo']]
-                items.append({'tipo': 'SC', 'vinculo': v, 'nivel': nivel('solicitudes.tsv', c),
+                t = tipo_sc(c)
+                que = {'alta': f'{t} nueva', 'baja': f'{t} dada de baja', 'cambio': f'Cambió la {t}'}[c['tipo']]
+                items.append({'tipo': t, 'vinculo': v, 'nivel': nivel('solicitudes.tsv', c),
                               'texto': f"{que} {c.get('N_SC', '')}: {c.get('Codigo', '')} {c.get('Descripcion', '')}" + (f" — {texto_campos(c)}" if c['tipo'] == 'cambio' else '')})
         for c in C.get('ordenes_compra.tsv', []):
             v = V['oc'].get(c['clave'])

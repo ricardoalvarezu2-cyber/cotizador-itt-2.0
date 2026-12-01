@@ -31,7 +31,7 @@ TABLAS = {
 # datos que acompañan cada cambio para el informe y para vincularlo con la NV
 CONTEXTO = {
     'ventas_nv.tsv': ['N_NV', 'Fecha', 'Cliente', 'Vendedor', 'Codigo', 'Descripcion'],
-    'solicitudes.tsv': ['N_SC', 'Fecha', 'Comentario', 'Centro_costo', 'Codigo', 'Descripcion'],
+    'solicitudes.tsv': ['N_SC', 'Tipo', 'Tipo_desc', 'Fecha', 'Comentario', 'Centro_costo', 'Codigo', 'Descripcion'],
     'ordenes_compra.tsv': ['N_OC', 'Fecha', 'Proveedor', 'Comentario', 'Comentario_renglon', 'Centro_costo', 'Codigo', 'Descripcion'],
     'remitos.tsv': ['Fecha'], 'remitos_clientes.tsv': ['Fecha'], 'facturas_clientes.tsv': ['Fecha'],
     'formulas.tsv': ['Desc_producto', 'Componente', 'Desc_componente', 'Unidad'],

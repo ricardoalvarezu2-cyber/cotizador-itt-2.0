@@ -259,9 +259,10 @@ var Cruce = (function () {
   }
 
   function scsDe(com) {
-    var out = {}, re = /(?:SC|NV)\s*([\d\s,y\-]+)/gi, m;
+    var out = {}, re = /(SCE|SC|NV)\s*([\d\s,y\-]+)/gi, m;
     while ((m = re.exec(com))) {
-      var base = null, nums = m[1].match(/\d+/g) || [];
+      if (m[1].toUpperCase() === 'SCE') { (m[2].match(/\d+/g) || []).forEach(function (n) { out['SCE ' + (+n)] = 1; }); continue; }
+      var base = null, nums = m[2].match(/\d+/g) || [];
       for (var i = 0; i < nums.length; i++) {
         var n = nums[i];
         if (n.length === 4 && n[0] === '2') { base = n; out[n] = 1; }
@@ -557,9 +558,12 @@ var Cruce = (function () {
   // Datos leídos directo de la base (ACTUALIZAR.bat). Cada bloque es texto TSV.
   function tsv(t) { return (t || '').split('\n').filter(function (l) { return l.length; }).map(function (l) { return l.split('\t'); }); }
   function fISO(v) { if (!v) return null; var p = v.split('-'); return p.length === 3 ? new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])) : null; }
+  // SC o SCE (compras del exterior): sale del comprobante de la solicitud (01-12-2026). Las SCE se numeran aparte: su clave es "SCE n".
+  function tipoSC(abr, des) { return /SCE|EXT|IMPO/i.test((abr || '') + ' ' + (des || '')) ? 'SCE' : 'SC'; }
   function desdeERP1(D, emp) {
     var sc = tsv(D.sc).map(function (r) {
-      return { sol: String(+r[0]), fecha: fISO(r[1]), coment: r[2], cc: r[3], baja: r[4] === '1', final: r[5] === '1', usuIng: r[6], usuAut: r[7],
+      var tsc = tipoSC(r[18], r[19]);
+      return { tipo: tsc, sol: tsc === 'SCE' ? 'SCE ' + (+r[0]) : String(+r[0]), fecha: fISO(r[1]), coment: r[2], cc: r[3], baja: r[4] === '1', final: r[5] === '1', usuIng: r[6], usuAut: r[7],
         codigo: r[9], desc: r[10], med: r[11], solic: num(r[12]), cantAut: num(r[13]), cantOCsis: num(r[14]), limite: fISO(r[15]), rechazado: r[16] === '1',
         concepto: r[17], autor: num(r[13]) > 0 ? 'Si' : 'No', autoriz: num(r[13]) };
     }).filter(function (x) { return !x.baja; });
@@ -569,7 +573,7 @@ var Cruce = (function () {
     tsv(D.oc).forEach(function (r) {
       if (r[5] === '1') return;
       var o = idx[r[0]];
-      if (!o) { o = idx[r[0]] = { oc: String(+r[0]), fecha: fISO(r[1]), prov: r[3], com: r[4], auttec: r[6], fecAut: r[7], autmonto: r[8], comprador: r[10], cotiz: num(r[25]), items: [] }; ocs.push(o); }
+      if (!o) { o = idx[r[0]] = { tipo: r[26] || '', oc: String(+r[0]), fecha: fISO(r[1]), prov: r[3], com: r[4], auttec: r[6], fecAut: r[7], autmonto: r[8], comprador: r[10], cotiz: num(r[25]), items: [] }; ocs.push(o); }
       o.items.push({ cod: r[12], desc: r[13], med: r[14], cant: num(r[15]), rec: num(r[16]), final: r[17] === '1', entrega: fISO(r[18]), precio: num(r[19]), importe: num(r[20]),
         mon: r[21], cotiz: num(r[24]), cc: r[22], comLinea: r[23], remitos: (rem[r[11]] || []).map(function (x) { return x.nro + ' (' + x.fecha.split('-').reverse().join('/') + ')'; }) });
       o.mon = r[21];
@@ -851,17 +855,17 @@ if (typeof module !== 'undefined') module.exports = Cruce;
     const R = Object.assign({}, {
       art: { nombre: 'Artículos pedidos', rows: r.det,
         cols: E1(d => d.x.emp).concat([['N° SC', d => d.x.sol, 'num'], ['Fecha SC', d => d.x.fecha, 'num'], ['Código', d => d.x.codigo], ['Descripción', d => d.x.desc, 'wide'], ['Cant.', d => d.x.solic, 'num'], ['¿Tiene OC?', d => d.tipo, 'tag'], ['N° OC', d => d.oc], ['Cant. OC', d => d.cantOC, 'num'], ['Cobertura', d => d.cob, 'tag'], ['Precio unit. s/IVA', d => d.precio == null ? '' : $$(d.precio) + ' ' + d.mon, 'num'], ['Importe s/IVA', d => d.importe == null ? '' : $$(d.importe) + ' ' + d.mon, 'num'], ['Importe US$ s/IVA', d => U(d.usd), 'num'], ['Estado OC', d => d.estado, 'tag'], ['Recibido', d => d.rec, 'num'], ['Entrega', d => d.entregaEst, 'tag'], ['Proveedor', d => d.prov], ['Fecha entrega', d => d.entrega, 'num'], ['Comentario SC', d => d.x.coment, 'wide'], ['Comentario OC', d => d.comOC, 'wide'], ['Observación', d => d.nota, 'wide'], ['Centro de costo', d => d.x.cc]]),
-        sel: E1(d => d.x.emp).concat([['¿Tiene OC?', d => d.tipo], ['Estado OC', d => d.estado || '(sin OC)'], ['Entrega', d => d.entregaEst || '(sin OC)'], ['Proveedor', d => d.prov || '(sin OC)'], ['Centro de costo', d => d.x.cc], ['N° SC', d => d.x.sol]]),
+        sel: E1(d => d.x.emp).concat([['¿Tiene OC?', d => d.tipo], ['Estado OC', d => d.estado || '(sin OC)'], ['Entrega', d => d.entregaEst || '(sin OC)'], ['Proveedor', d => d.prov || '(sin OC)'], ['Centro de costo', d => d.x.cc], ['Tipo de SC', d => d.x.tipo || 'SC'], ['N° SC', d => d.x.sol]]),
         fecha: d => d.x.fecha,
         excel: () => ({ enc: Cruce.ART.map(c => c[0]), filas: d => Cruce.ART.map(c => c[1](d)), anchos: Cruce.ART.map(c => c[2]), color: [6, 11, 13, 14] }) },
       sol: { nombre: 'Solicitudes', rows: r.sols,
         cols: E1(s => s.x.emp).concat([['N° SC', s => s.x.sol, 'num'], ['Fecha', s => s.x.fecha, 'num'], ['De qué es', s => s.x.coment, 'wide'], ['Situación', s => s.sit, 'tag'], ['Con OC', s => s.n + ' de ' + s.total, 'num'], ['N° OC', s => s.ocs], ['Estado', s => s.estado, 'tag'], ['Importe s/IVA', s => U(s.usd), 'num'], ['Centro de costo', s => s.x.cc]]),
-        sel: E1(s => s.x.emp).concat([['Situación', s => s.sit], ['Estado', s => s.estado || '(sin OC)'], ['Centro de costo', s => s.x.cc]]),
+        sel: E1(s => s.x.emp).concat([['Tipo de SC', s => s.x.tipo || 'SC'], ['Situación', s => s.sit], ['Estado', s => s.estado || '(sin OC)'], ['Centro de costo', s => s.x.cc]]),
         fecha: s => s.x.fecha,
-        excel: () => ({ enc: ['Empresa', 'N° SC', 'Fecha SC', 'De qué es', 'Situación', 'Artículos', 'Con OC', 'Sin OC', 'N° OC', 'Estado OC', 'Importe USD s/IVA', 'Centro de costo'], filas: s => [s.x.emp || '', +s.x.sol, s.x.fecha, s.x.coment, s.sit, s.total, s.n, s.total - s.n, s.ocs, s.estado, s.usd, s.x.cc], anchos: [9, 8, 11, 44, 14, 9, 8, 8, 26, 24, 12, 24], color: [3, 8] }) },
+        excel: () => ({ enc: ['Empresa', 'N° SC', 'Fecha SC', 'De qué es', 'Situación', 'Artículos', 'Con OC', 'Sin OC', 'N° OC', 'Estado OC', 'Importe USD s/IVA', 'Centro de costo'], filas: s => [s.x.emp || '', +s.x.sol || s.x.sol, s.x.fecha, s.x.coment, s.sit, s.total, s.n, s.total - s.n, s.ocs, s.estado, s.usd, s.x.cc], anchos: [9, 8, 11, 44, 14, 9, 8, 8, 26, 24, 12, 24], color: [3, 8] }) },
       oc: { nombre: 'Órdenes de compra', rows: ocRows,
         cols: E1(z => z.o.emp).concat([['N° OC', z => z.o.oc, 'num'], ['Fecha', z => z.o.fecha, 'num'], ['Proveedor', z => z.o.prov], ['Código', z => z.it.cod], ['Descripción', z => z.it.desc, 'wide'], ['Cant.', z => z.it.cant, 'num'], ['Entrega', z => z.it.entrega, 'num'], ['Precio unit. s/IVA', z => $$(z.it.precio) + ' ' + (z.it.monR || z.o.mon), 'num'], ['Importe s/IVA', z => $$(z.it.importe) + ' ' + (z.it.monR || z.o.mon), 'num'], ['Importe US$ s/IVA', z => U(z.it.usd), 'num'], ['Autorizó', z => z.o.auttec || 'Sin autorizar', 'tag'], ['Recibido', z => z.it.rec, 'num'], ['SC que cita', z => z.o.scs.join(', ')], ['Comentario', z => z.o.com, 'wide']]),
-        sel: E1(z => z.o.emp).concat([['Proveedor', z => z.o.prov], ['Autorización', z => z.o.auttec ? 'Autorizada' : 'Sin autorizar'], ['Moneda', z => z.o.mon], ['Cita SC', z => z.o.scs.length ? 'Sí' : 'No']]),
+        sel: E1(z => z.o.emp).concat([['Tipo de OC', z => z.o.tipo || '(sin dato)'], ['Proveedor', z => z.o.prov], ['Autorización', z => z.o.auttec ? 'Autorizada' : 'Sin autorizar'], ['Moneda', z => z.o.mon], ['Cita SC', z => z.o.scs.length ? 'Sí' : 'No']]),
         fecha: z => z.o.fecha,
         excel: () => ({ enc: ['Empresa', 'N° OC', 'Fecha OC', 'Proveedor', 'Código', 'Descripción', 'Cantidad', 'Medida', 'Entrega prevista', 'Precio unit. s/IVA', 'Importe s/IVA', 'Moneda', 'Autorizó', 'SC que cita', 'Comentario OC', 'Recibido', 'Remitos', 'Importe USD s/IVA'], filas: z => [z.o.emp || '', +z.o.oc, z.o.fecha, z.o.prov, z.it.cod, z.it.desc, z.it.cant, z.it.med, z.it.entrega, z.it.precio, z.it.importe, z.o.mon, z.o.auttec || 'Sin autorizar', z.o.scs.join(', '), z.o.com, z.it.rec === undefined ? null : z.it.rec, (z.it.remitos || []).join(', '), z.it.usd], anchos: [9, 8, 11, 28, 22, 38, 9, 8, 12, 12, 14, 7, 13, 14, 44, 9, 18, 12], color: [11] }) }
     }, { cot: vCot });

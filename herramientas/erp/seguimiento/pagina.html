@@ -277,6 +277,10 @@ input[type=email]:focus{border-color:var(--brand)}
 }
 @media (prefers-reduced-motion:no-preference){button,nav a,.barra-p i{transition:background .12s,border-color .12s,color .12s,width .4s}}
 /* ---- estilo Odoo ---- */
+.segm.modo button{padding:6px 12px}
+.bloque.sin-res .tbl,.bloque.sin-res .res-ren{display:none}
+.nvbus{position:sticky;top:46px;z-index:5;background:var(--bg);padding:6px 0}
+@media (max-width:720px){.nvbus{top:0}.toolbar .segm.modo{flex:0 0 auto}}
 .ea{border-left:4px solid var(--line)!important} .ea-g-ok{border-left-color:#28a745!important} .ea-g-warn{border-left-color:#e0a800!important} .ea-g-bad{border-left-color:#dc3545!important}
 .ea ul{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
 .ea li{display:flex;gap:10px;align-items:flex-start;font-size:14px}
@@ -448,9 +452,13 @@ tr.seg td.c-star{box-shadow:none}
 
   // ---------------------------------------------------------------- vínculos de una NV (mismas reglas que herramientas/erp/seguimiento.py → vinculos)
   const FUERTES = ["centro de costo", "comentario", "OP", "SC"];
+  // SC o SCE (compras del exterior), según el comprobante de la solicitud (columna Tipo, 01-12-2026). Las SCE se numeran aparte: clave "SCE n".
+  const tipoSC = r => /SCE|EXT|IMPO/i.test((r.Tipo || "") + " " + (r.Tipo_desc || "")) ? "SCE" : "SC";
+  const claveSC = r => tipoSC(r) === "SCE" ? "SCE " + nv0(r.N_SC) : nv0(r.N_SC);
   function scsCitadas(t) {
-    const out = new Set(), re = /(?:SC|NV)\s*([\d\s,y\-]+)/gi; let m;
-    while ((m = re.exec(t || ""))) { let base = null; for (const n of m[1].match(/\d+/g) || []) {
+    const out = new Set(), re = /(SCE|SC|NV)\s*([\d\s,y\-]+)/gi; let m;
+    while ((m = re.exec(t || ""))) { if (m[1].toUpperCase() === "SCE") { for (const n of m[2].match(/\d+/g) || []) out.add("SCE " + nv0(n)); continue; }
+      let base = null; for (const n of m[2].match(/\d+/g) || []) {
       if (n.length === 4 && n[0] === "2") { base = n; out.add(n); } else if (n.length === 2 && base && +(base.slice(0, 2) + n) > +base) out.add(base.slice(0, 2) + n); else if (n.length === 4) break; } }
     return out;
   }
@@ -470,7 +478,7 @@ tr.seg td.c-star{box-shadow:none}
     for (const r of tabla(emp, "sc")) {
       let v = por(r, r.Comentario);
       if (!v && comp.has(r.Codigo.toUpperCase()) && r.Fecha >= fecha) v = "material de la fórmula";
-      if (v) { sc.push({ r, v }); if (FUERTES.includes(v)) scsN.add(nv0(r.N_SC)); }
+      if (v) { sc.push({ r, v }); if (FUERTES.includes(v)) scsN.add(claveSC(r)); }
     }
     const oc = [];
     for (const r of tabla(emp, "oc")) {
@@ -660,17 +668,37 @@ tr.seg td.c-star{box-shadow:none}
   const recepTxt = (V, r) => (V.recep.get(r.Id_renglon) || []).map(x => `R ${esc(x.N_remito)} (${esc(F(x.Fecha))})`).join(", ") || "—";
   const AYUDA_VIN = "«≈ posible» quiere decir que la compra es del mismo material de la fórmula, pero puede ser de otra obra. ✓ es un vínculo seguro (centro de costo, comentario, OP o SC).";
 
+  // ---------------------------------------------------------------- búsqueda: «similar» tolera errores de tipeo y palabras incompletas; «exacta» busca la palabra o frase completa
+  const lev = (a, b, max) => { if (Math.abs(a.length - b.length) > max) return max + 1; let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) { const cur = [i]; let mn = i; for (let j = 1; j <= b.length; j++) { cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (cur[j] < mn) mn = cur[j]; } if (mn > max) return max + 1; prev = cur; }
+    return prev[b.length]; };
+  const tokens = s => s.split(/[^a-z0-9]+/).filter(Boolean);
+  // s ya normalizado (norm); cache opcional para guardar las palabras del texto
+  function coincideBusq(s, q, modo, cache) {
+    const qq = norm(q).trim(); if (!qq) return true;
+    if (modo === "exacta") { const e = qq.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+"); return new RegExp("(^|[^a-z0-9])" + e + "($|[^a-z0-9])").test(s); }
+    let tk = cache && cache.tk;
+    return qq.split(/\s+/).every(w => {
+      if (s.includes(w)) return true;
+      if (w.length < 4) return false;
+      if (!tk) { tk = tokens(s); if (cache) cache.tk = tk; }
+      const max = w.length >= 8 ? 2 : 1;
+      return tk.some(t => lev(w, t.length > w.length + max ? t.slice(0, w.length) : t, max) <= max);
+    });
+  }
+  const segModo = (attr, modo, etq) => `<div class="segm modo" role="group" aria-label="${etq}"><button type="button" ${attr}="similar" aria-pressed="${modo !== "exacta"}" title="Encuentra aunque haya errores de tipeo o palabras incompletas">Similar</button><button type="button" ${attr}="exacta" aria-pressed="${modo === "exacta"}" title="Solo la palabra o frase exacta">Exacta</button></div>`;
+
   // ---------------------------------------------------------------- Monitoreo
   const FILTROS = [["emp", "Empresa", n => n.emp, EMPN], ["ven", "Vendedor", n => n.vendedor, vend], ["cli", "Cliente", n => n.cliente || "(sin dato)", tc], ["ent", "Entrega", n => n.entrega, x => x]];
   const DISP = Object.fromEntries(FILTROS.map(f => [f[0], f[3]]));
   const resumenMs = (k, sel) => !sel.length ? "Todos" : sel.length === 1 ? DISP[k](sel[0]) : sel.length + " elegidos";
   const nFiltros = () => FILTROS.filter(([k]) => S.f[k].length).length;
   function filtradas(excepto) {
-    const q = norm(S.f.q).split(/\s+/).filter(Boolean);
+    const hayQ = !!norm(S.f.q).trim(), modo = S.f.modo || "similar";
     return S.nvs.filter(n => {
       if (S.f.soloSeg && !S.seguidas.has(n.clave)) return false;
       for (const [k, , fn] of FILTROS) if (k !== excepto && S.f[k].length && !S.f[k].includes(fn(n))) return false;
-      if (q.length) { const t = norm(`nv ${n.nv} ${n.emp} ${n.cliente} ${n.vendedor} ` + n.ren.map(r => r.Codigo + " " + r.Descripcion + " " + r.OC_cliente).join(" ")); if (!q.every(w => t.includes(w))) return false; }
+      if (hayQ) { if (!n._bq) n._bq = { s: norm(`nv ${n.nv} ${n.emp} ${n.cliente} ${n.vendedor} ` + n.ren.map(r => r.Codigo + " " + r.Descripcion + " " + r.OC_cliente).join(" ")) }; if (!coincideBusq(n._bq.s, S.f.q, modo, n._bq)) return false; }
       return true;
     });
   }
@@ -705,6 +733,7 @@ tr.seg td.c-star{box-shadow:none}
       <div id="resumen" class="stack"></div>
       <div class="toolbar">
         <label class="search">${SVG.search}<input type="search" id="q" value="${esc(S.f.q)}" placeholder="Buscar NV, cliente, código, equipo, OC…" aria-label="Buscar">${btnMic("q")}</label>
+        ${segModo("data-modo", S.f.modo, "Tipo de búsqueda")}
         <div class="segm" role="group" aria-label="Qué NV mostrar"><button type="button" data-solo="0" aria-pressed="${!S.f.soloSeg}">Todas</button><button type="button" data-solo="1" aria-pressed="${S.f.soloSeg}">Seguidas <b id="nseg">${S.seguidas.size}</b></button></div>
         <button type="button" id="fbtn" class="only-m" aria-expanded="${S.fOpen}">${SVG.filter}Filtros${nf ? ` (${nf})` : ""}</button>
         <span id="borrarWrap" style="display:contents"></span>
@@ -763,6 +792,7 @@ tr.seg td.c-star{box-shadow:none}
   }
   function renderNV() {
     const n = nvActual();
+    if (n && S.qnvDe !== n.clave) { S.qnv = ""; S.qnvDe = n.clave; }
     if (!n) { app.innerHTML = `<div class="vacio"><b>No encontré esa NV.</b><a href="#monitoreo">Volver a la lista</a></div>`; return; }
     const r = resumen(n), V = r.V, sg = S.seguidas.has(n.clave), mats = r.mats;
     const imp = {}; n.ren.forEach(x => { imp[x.Moneda || "sin moneda"] = (imp[x.Moneda || "sin moneda"] || 0) + (+x.Importe || 0); });
@@ -788,6 +818,8 @@ tr.seg td.c-star{box-shadow:none}
           <div><dt>Importe sin IVA</dt><dd class="num">${esc(impTxt(imp))}</dd></div>${V.ops.length ? `<div><dt>OP</dt><dd class="num">${esc(V.ops.join(", "))}</dd></div>` : ""}
           <div><dt>Entrega</dt><dd>${pill(n.entrega, ENT_C[n.entrega] || "")}</dd></div></dl>
       </div>
+      <div class="toolbar nvbus"><label class="search">${SVG.search}<input type="search" id="qnv" value="${esc(S.qnv || "")}" placeholder="Buscar en esta NV: código, material, OC, SC, proveedor, remito…" aria-label="Buscar en esta NV"></label>
+        ${segModo("data-modonv", S.modoNv, "Tipo de búsqueda en la NV")}<span class="small mute" id="qnvCuenta"></span></div>
       <div class="bloque"><div class="bloque-h"><h3>Renglones de la NV <small>${n.ren.length}</small></h3></div>${resRen}${rt([
         { l: "Estado", f: x => pill(x._est, ENT_R[x._est]) }, { l: "Código", m: 1, f: x => esc(x.Codigo) + (x._f ? '<span class="tag">fórmula</span>' : "") }, { l: "Descripción", f: x => esc(x.Descripcion) },
         { l: "Cant.", n: 1, m: 1, f: x => Ng(x.Cantidad) }, { l: "Entr.", n: 1, m: 1, f: x => Ng(x.Entregado) }, { l: "Fecha entrega", m: 1, f: x => esc(F(x.Entrega)) },
@@ -803,17 +835,32 @@ tr.seg td.c-star{box-shadow:none}
         { l: "Material", f: x => `${esc(x.r.Descripcion)} <span class="sub num">${esc(x.r.Codigo)}</span>` }, { l: "Cant.", n: 1, m: 1, f: x => Ng(x.r.Cantidad) }, { l: "Recibido", n: 1, m: 1, f: x => Ng(x.r.Recibido) },
         { l: "Entrega", m: 1, f: x => esc(F(x.r.Entrega)) }, { l: "Importe", n: 1, m: 1, f: x => N(x.r.Importe) + " " + esc(x.r.Moneda) }, { l: "Recepciones", f: x => recepTxt(V, x.r) }, colVin], V.oc.slice(0, 400)) : '<p class="small mute">Ninguna.</p>'}</div>
       <div class="bloque"><div class="bloque-h"><h3>Solicitudes de compra vinculadas <small>${V.sc.length}</small></h3>${V.sc.length ? info(AYUDA_VIN) : ""}</div>${V.sc.length ? rt([
-        { l: "SC", m: 1, f: x => "SC " + esc(x.r.N_SC) }, { l: "Fecha", m: 1, f: x => esc(F(x.r.Fecha)) }, { l: "Material", f: x => `${esc(x.r.Descripcion)} <span class="sub num">${esc(x.r.Codigo)}</span>` },
+        { l: "SC", m: 1, f: x => tipoSC(x.r) + " " + esc(x.r.N_SC) }, { l: "Fecha", m: 1, f: x => esc(F(x.r.Fecha)) }, { l: "Material", f: x => `${esc(x.r.Descripcion)} <span class="sub num">${esc(x.r.Codigo)}</span>` },
         { l: "Pedido", n: 1, m: 1, f: x => Ng(x.r.Cant_pedida) }, { l: "Autorizado", n: 1, m: 1, f: x => Ng(x.r.Cant_autorizada) }, { l: "En OC", n: 1, m: 1, f: x => Ng(x.r.Cant_en_OC) },
         { l: "Límite", m: 1, f: x => esc(F(x.r.Fecha_limite)) || "—" }, { l: "Centro de costo", f: x => esc(x.r.Centro_costo) || "—" }, colVin], V.sc.slice(0, 400)) : '<p class="small mute">Ninguna.</p>'}</div>
       <div class="bloque"><div class="bloque-h"><h3>Historial de cambios</h3></div>${hist.length ? rt([{ l: "Fecha", m: 1, f: h => esc(F(h.fecha)) }, { l: "Tipo", f: h => pill(h.tipo, h.nivel === "atencion" ? "p-amber" : "p-info") }, { l: "Cambio", f: h => esc(h.texto) }], hist)
         : `<p class="small mute">${sg ? "Todavía no hay cambios registrados." : "Seguí esta NV para ver acá sus cambios."}</p>`}</div>
     </section>`;
+    app.querySelectorAll(".bloque").forEach(bl => { const sm = bl.querySelector(".bloque-h h3 small"); if (sm) sm.dataset.total = sm.textContent; });
+    if (S.qnv) filtrarNV();
     window.scrollTo(0, 0);
+  }
+  // filtra las filas de todas las tablas de la NV (renglones, materiales, OC, SC, historial)
+  function filtrarNV() {
+    const q = S.qnv || "", hay = !!norm(q).trim(), modo = S.modoNv || "similar"; let tot = 0, vis = 0;
+    app.querySelectorAll(".bloque").forEach(bl => {
+      const filas = bl.querySelectorAll("table.rt tbody tr"); if (!filas.length) return;
+      let v = 0; filas.forEach(tr => { const ok = !hay || coincideBusq(norm(tr.textContent), q, modo); tr.hidden = !ok; if (ok) v++; });
+      tot += filas.length; vis += v;
+      const sm = bl.querySelector(".bloque-h h3 small"); if (sm) sm.textContent = hay ? `${v} de ${sm.dataset.total || filas.length}` : (sm.dataset.total || filas.length);
+      bl.classList.toggle("sin-res", hay && !v);
+    });
+    const c = $("#qnvCuenta"); if (c) c.textContent = hay ? (vis ? `${vis} de ${tot} filas` : "Nada coincide en esta NV") : "";
   }
   // eventos de Monitoreo y de la NV
   app.addEventListener("input", e => {
     const el = e.target;
+    if (el.id === "qnv") { S.qnv = el.value; clearTimeout(S.tqn); S.tqn = setTimeout(filtrarNV, 150); return; }
     if (el.id === "q") { S.f.q = el.value; S.lim = 50; clearTimeout(S.tq); S.tq = setTimeout(() => { pintarTabla(); repintarFiltros(); }, 150); }
     else if (el.classList.contains("msq")) { const t = norm(el.value); el.closest("details").querySelectorAll(".mslist label").forEach(l => { l.hidden = !!t && !norm(l.textContent).includes(t); }); }
   });
@@ -832,7 +879,9 @@ tr.seg td.c-star{box-shadow:none}
       const det = b.closest("details"), todas = b.dataset.msall !== undefined;
       det.querySelectorAll(".mslist label").forEach(l => { const c = l.querySelector("input"); if (todas) { if (!l.hidden) c.checked = true; } else c.checked = false; });
       msAplicar(det);
-    } else if (b.dataset.solo) { S.f.soloSeg = b.dataset.solo === "1"; S.lim = 50; renderMon(); }
+    } else if (b.dataset.modo) { S.f.modo = b.dataset.modo; b.parentElement.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); S.lim = 50; pintarTabla(); repintarFiltros(); }
+    else if (b.dataset.modonv) { S.modoNv = b.dataset.modonv; b.parentElement.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); filtrarNV(); }
+    else if (b.dataset.solo) { S.f.soloSeg = b.dataset.solo === "1"; S.lim = 50; renderMon(); }
     else if (b.id === "fbtn") { S.fOpen = !S.fOpen; $("#filtros").classList.toggle("open", S.fOpen); b.setAttribute("aria-expanded", String(S.fOpen)); }
     else if (b.id === "verMas") { S.lim += 100; pintarTabla(); }
     else if (b.id === "borrarF") { S.f = { ...S.f, q: "", emp: [], ven: [], cli: [], ent: [] }; S.lim = 50; renderMon(); toast("Filtros borrados."); }
@@ -1187,7 +1236,7 @@ tr.seg td.c-star{box-shadow:none}
           if ((i.desde && r.Fecha < i.desde) || (i.hasta && r.Fecha > i.hasta)) continue;
           if (oc && i.pendientes && !((+r.Cantidad || 0) > (+r.Recibido || 0) && r.Final !== "1")) continue;
           out.push(oc ? { empresa: emp, oc: r.N_OC, fecha: r.Fecha, proveedor: r.Proveedor, codigo: r.Codigo, descripcion: r.Descripcion, cantidad: r.Cantidad, recibido: r.Recibido, entrega: r.Entrega, precio: r.Precio, importe: r.Importe, moneda: r.Moneda, centro_costo: r.Centro_costo, comentario: r.Comentario }
-            : { empresa: emp, sc: r.N_SC, fecha: r.Fecha, codigo: r.Codigo, descripcion: r.Descripcion, pedido: r.Cant_pedida, autorizado: r.Cant_autorizada, en_oc: r.Cant_en_OC, limite: r.Fecha_limite, centro_costo: r.Centro_costo, comentario: r.Comentario });
+            : { empresa: emp, tipo: tipoSC(r), sc: r.N_SC, fecha: r.Fecha, codigo: r.Codigo, descripcion: r.Descripcion, pedido: r.Cant_pedida, autorizado: r.Cant_autorizada, en_oc: r.Cant_en_OC, limite: r.Fecha_limite, centro_costo: r.Centro_costo, comentario: r.Comentario });
         }
         return lim(out.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)))); } },
     { name: "precio_articulo", description: "Últimos 3 precios de compra de un artículo (por código o descripción): fecha, OC, proveedor, cantidad, importe y moneda (sin IVA).",

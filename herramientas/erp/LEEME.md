@@ -217,3 +217,10 @@ Antes de usar estos datos en el cotizador hay que resolver estas diferencias:
 - Usuario de solo lectura en SQL Server y cambio de la contraseña de `sa` (Sistemas de ITT).
 - Decidir si el historial de precios (`pr`, o una exportación más larga) pasa al catálogo de materiales (`buscar_material.py`) como fuente con fecha, OC y proveedor, convertido con el dólar BNA mensual.
 - Resolver las diferencias de arriba si la herramienta se va a usar para cotizar al cliente.
+
+## SC y SCE (01-12-2026)
+- Hay dos tipos de solicitud: **SC** (compras locales) y **SCE** (compras del exterior). Están en la misma tabla (`SolicitudCompraCab`) y se distinguen por el comprobante (`Regis_Com` → `Comprobante.Abreviatura` / `Descripcion`).
+- `cruce_erp.ps1` agrega al final de `solicitudes.tsv` y de `ordenes_compra.tsv` las columnas `Tipo` y `Tipo_desc`. Hace falta extraer el zip nuevo en la PC de ITT.
+- Se toma como SCE todo comprobante cuya abreviatura o descripción diga SCE, «exterior» o «importación». Las SCE se numeran aparte: su clave es «SCE n», y las OC que las citan tienen que decir «SCE n» en el comentario.
+- Planilla web: filtro «Tipo de SC» en Artículos pedidos y Solicitudes, «Tipo de OC» en Órdenes, y el número sale como «SCE n». Seguimiento de NV: los cambios dicen «SCE nueva», etc.
+- **Pendiente de confirmar con la primera lectura nueva:** qué abreviatura tiene el comprobante de las SCE y si su numeración es aparte.
