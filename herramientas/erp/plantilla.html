@@ -572,11 +572,15 @@ var Cruce = (function () {
       return { cod: r[0], fecha: fISO(r[1]), oc: String(+r[2]), prov: r[3], unit: (u != null && cant) ? u / cant : null,
         desc: r[9] || '', med: r[10] || '', unitOrig: cant ? imp / cant : null, mon: r[6] || '' };
     }).filter(function (p) { return p.unit != null; });
+    // remitos y facturas a clientes por renglón de NV (Regis_PedCliDet), 01-12-2026
+    var remCli = {}, facCli = {}, dmy = function (f) { return (f || '').split('-').reverse().join('-'); };
+    tsv(D.rcl).forEach(function (r) { var l = remCli[r[0]] = remCli[r[0]] || [], t = 'R ' + r[1] + ' (' + dmy(r[2]) + ')'; if (l.indexOf(t) < 0) l.push(t); });
+    tsv(D.fcl).forEach(function (r) { var l = facCli[r[0]] = facCli[r[0]] || [], t = (r[1] ? r[1] + ' ' : '') + r[2] + ' (' + dmy(r[3]) + ')'; if (l.indexOf(t) < 0) l.push(t); });
     var ventas = tsv(D.vt).map(function (r) {
       var cant = num(r[6]), imp = num(r[8]), usd = esUSD(r[9]), tc = num(r[10]) > 1 ? num(r[10]) : num(r[11]);
       var impUSD = usd ? imp : (tc > 1 ? imp / tc : null);
       return { nv: String(+r[0]), fecha: fISO(r[1]), cliente: r[2], ocCli: r[3], cod: r[4], desc: r[5], cant: cant, unitOrig: cant ? imp / cant : null, importe: imp, mon: r[9],
-        importeUSD: impUSD == null ? null : Math.round(impUSD * 100) / 100, entrega: fISO(r[12]), entregado: num(r[13]), formula: r[14] === '1', leyenda: r[15], item: r[16], vendedor: r[17] || '', remito: r[18] || '', factura: r[19] || '' };
+        importeUSD: impUSD == null ? null : Math.round(impUSD * 100) / 100, entrega: fISO(r[12]), entregado: num(r[13]), formula: r[14] === '1', leyenda: r[15], item: r[16], vendedor: r[17] || '', remito: (remCli[r[18]] || []).join(', '), factura: (facCli[r[18]] || []).join(', ') };
     });
     var tag = function (a) { a.forEach(function (x) { x.emp = emp; }); };
     tag(sc); tag(ocs); tag(forms); tag(precios); tag(ventas);

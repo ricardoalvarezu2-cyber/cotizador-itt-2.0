@@ -52,7 +52,9 @@ $BLOQUES = [ordered]@{
   oc  = @{ arch = 'ordenes_compra.tsv'; enc = 'N_OC','Fecha','Cod_proveedor','Proveedor','Comentario','Baja','Aut_tecnica','Fecha_aut','Aut_importe','Total','Comprador','Id_renglon','Codigo','Descripcion','Unidad','Cantidad','Recibido','Final','Entrega','Precio','Importe','Moneda','Centro_costo','Comentario_renglon','Cotiz_renglon','Cotiz_cabecera' }
   rem = @{ arch = 'remitos.tsv';        enc = 'Id_renglon_OC','N_remito','Fecha' }
   pr  = @{ arch = 'precios.tsv';        enc = 'Codigo','Fecha','N_OC','Proveedor','Cantidad','Importe','Moneda','Cotiz_renglon','Cotiz_cabecera','Descripcion','Unidad','Orden' }
-  vt  = @{ arch = 'ventas_nv.tsv';      enc = 'N_NV','Fecha','Cliente','OC_cliente','Codigo','Descripcion','Cantidad','Precio','Importe','Moneda','Cotiz_renglon','Cotiz_cabecera','Entrega','Entregado','Tiene_formula','Leyenda','Item' }
+  vt  = @{ arch = 'ventas_nv.tsv';      enc = 'N_NV','Fecha','Cliente','OC_cliente','Codigo','Descripcion','Cantidad','Precio','Importe','Moneda','Cotiz_renglon','Cotiz_cabecera','Entrega','Entregado','Tiene_formula','Leyenda','Item','Vendedor','Id_renglon' }
+  rcl = @{ arch = 'remitos_clientes.tsv';  enc = 'Id_renglon_NV','N_remito','Fecha' }
+  fcl = @{ arch = 'facturas_clientes.tsv'; enc = 'Id_renglon_NV','Comprobante','Numero','Fecha' }
   es  = @{ arch = 'esquema.tsv';        enc = 'Tabla','Columna','Tipo','Orden' }
   fl  = @{ arch = 'formulas.tsv';       enc = 'Producto','Desc_producto','Nivel','Etapa','Componente','Desc_componente','Unidad','Cant_por_unidad','Tipo_SE_MP','Proceso','Ruta' }
 }
@@ -223,9 +225,11 @@ WHERE u.n <= 3
 SELECT CAST(c.Numero_PedCliCab AS bigint), c.Fecha_PedCliCab, cl.RazonSocialCli, c.OrdCpra_PedCliCab, a.CodInternoArti,
  CASE WHEN d.UsoDescri_PedCliDet = 0 OR d.Descripcion_PedCliDet IS NULL OR d.Descripcion_PedCliDet = '' THEN a.DescripcionArti ELSE d.Descripcion_PedCliDet END,
  d.CanPed1_PedCliDet, d.Precio_PedCliDet, d.Importe_PedCliDet, m.Descr_Mda, d.Cotiz_Mda, c.CotizMda1_PedCliCab, d.FecEntrega_PedCliDet, d.CanEnt1_PedCliDet,
- CASE WHEN EXISTS (SELECT 1 FROM FormulaArticuloCab z WHERE z.Regis_Arti = d.Regis_Arti) THEN 1 ELSE 0 END, c.Leye1_PedCliCab, d.NumeroItem_PedCliDet
+ CASE WHEN EXISTS (SELECT 1 FROM FormulaArticuloCab z WHERE z.Regis_Arti = d.Regis_Arti) THEN 1 ELSE 0 END, c.Leye1_PedCliCab, d.NumeroItem_PedCliDet,
+ ve.NombreVendedor, d.Regis_PedCliDet
 FROM PedidoClteDet d
 JOIN PedidoClteCab c ON c.Regis_PedCliCab = d.Regis_PedCliCab
+LEFT JOIN Vendedor ve ON ve.Regis_Ven = c.Regis_Ven
 LEFT JOIN Articulo a ON a.Regis_Arti = d.Regis_Arti
 LEFT JOIN Cliente cl ON cl.Regis_Cli = c.Regis_Cli
 LEFT JOIN Moneda m ON m.Regis_Mda = d.Regis_Mda
@@ -264,6 +268,24 @@ ORDER BY r.CodInternoArti, X.etapa, X.nivel
 OPTION (MAXRECURSION 10)
 "@
 
+  # Remitos y facturas a clientes de cada renglon de NV (opcionales: si fallan no frenan la subida). Tablas confirmadas en esquema.tsv (01-12-2026).
+  $qRc = @"
+SELECT rd.Regis_PedCliDet, CAST(rc.NroComprob_RtoCliCab AS bigint), rc.Fecha_RtoCliCab
+FROM RemitoClteDet rd JOIN RemitoClteCab rc ON rc.Regis_RtoCliCab = rd.Regis_RtoCliCab
+WHERE rd.Regis_PedCliDet IS NOT NULL AND rc.Fecha_RtoCliCab >= '$desdeVentasSQL'
+"@
+  $rcl = Leer 'remitos a clientes' $qRc $true
+  $qFc = @"
+SELECT DISTINCT COALESCE(m.Regis_PedCliDet, rd.Regis_PedCliDet),
+ LTRIM(ISNULL(co.Abreviatura, '') + ' ' + ISNULL(co.Letra, '')), CAST(ct.NroComprob_CliTra AS bigint), ct.Fecha_CliTra
+FROM ArticuloMovimientoDet m
+JOIN ClienteTransaccion ct ON ct.Regis_CliTra = m.Regis_CliTra
+LEFT JOIN RemitoClteDet rd ON rd.Regis_RtoCliDet = m.Regis_RtoCliDet
+LEFT JOIN Comprobante co ON co.Regis_Com = ct.Regis_Com
+WHERE COALESCE(m.Regis_PedCliDet, rd.Regis_PedCliDet) IS NOT NULL AND ct.Fecha_CliTra >= '$desdeVentasSQL' AND m.Fecha_MovArtiD >= '$desdeVentasSQL'
+"@
+  $fcl = Leer 'facturas a clientes' $qFc $true
+
   # Estructura de la base (tablas y columnas): la usa Claude para armar consultas nuevas sin adivinar nombres. Opcional.
   $qEs = @"
 SELECT c.TABLE_NAME, c.COLUMN_NAME, c.DATA_TYPE, c.ORDINAL_POSITION
@@ -275,7 +297,7 @@ ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION
   $es = Leer 'estructura de la base (tablas y columnas)' $qEs $true
 
   $script:cn.Close()
-  return @{ nombre = $emp.nombre; sc = $sc; oc = $oc; rem = $rem; pr = $pr; vt = $vt; fl = $fl; es = $es }
+  return @{ nombre = $emp.nombre; sc = $sc; oc = $oc; rem = $rem; pr = $pr; vt = $vt; fl = $fl; es = $es; rcl = $rcl; fcl = $fcl }
 }
 
 try {
@@ -287,7 +309,7 @@ try {
   $J = { param($s) [System.Web.HttpUtility]::JavaScriptStringEncode($s) }
   $partes = @()
   foreach ($d in $datosEmp) {
-    $partes += ('{nombre: "' + (& $J $d.nombre) + '", sc: "' + (& $J $d.sc) + '", oc: "' + (& $J $d.oc) + '", rem: "' + (& $J $d.rem) + '", pr: "' + (& $J $d.pr) + '", vt: "' + (& $J $d.vt) + '", fl: "' + (& $J $d.fl) + '"}')
+    $partes += ('{nombre: "' + (& $J $d.nombre) + '", sc: "' + (& $J $d.sc) + '", oc: "' + (& $J $d.oc) + '", rem: "' + (& $J $d.rem) + '", pr: "' + (& $J $d.pr) + '", vt: "' + (& $J $d.vt) + '", fl: "' + (& $J $d.fl) + '", rcl: "' + (& $J $d.rcl) + '", fcl: "' + (& $J $d.fcl) + '"}')
   }
   $datos = 'window.DATOS_ERP = {' +
     'fecha: "' + (& $J (Get-Date).ToString('dd/MM/yyyy HH:mm')) + '", ' +

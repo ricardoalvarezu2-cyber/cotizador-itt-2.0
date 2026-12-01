@@ -102,7 +102,9 @@ Pedido de Matías: tener la base de ITT y de Taval accesible desde cualquier lad
   - 0 N° NV · 1 fecha · 2 cliente · 3 OC del cliente · 4 código · 5 descripción · 6 cantidad · 7 precio · 8 importe · 9 moneda
   - 10 cotización del renglón · 11 cotización de la cabecera · 12 entrega · 13 entregado
   - 14 tiene fórmula (1/0) · 15 leyenda · 16 N° de ítem
-  - **Pendiente (Matías, 01-12-2026):** 17 vendedor · 18 remito(s) · 19 factura(s). La página ya tiene las columnas Vendedor, Remito y Factura en Equipos vendidos (y el filtro por vendedor), vacías hasta que la consulta las traiga. Falta escribir el SQL con `esquema.tsv` y mandar el zip.
+  - 17 vendedor (`Vendedor.NombreVendedor` por `PedidoClteCab.Regis_Ven`) · 18 id del renglón (`Regis_PedCliDet`), que une con los remitos y las facturas (01-12-2026).
+- **`rcl`**, remitos a clientes (opcional): 0 id del renglón de NV · 1 N° de remito · 2 fecha (`RemitoClteDet`/`RemitoClteCab`).
+- **`fcl`**, facturas a clientes (opcional): 0 id del renglón de NV · 1 comprobante (abreviatura y letra) · 2 número · 3 fecha. Sale de `ArticuloMovimientoDet` → `ClienteTransaccion`, por el renglón de NV o por el del remito. **Sin probar contra la base:** una factura que no mueve stock (servicios) puede no aparecer.
 - **`es`**, estructura de la base (01-12-2026, opcional: si falla no frena la subida): `INFORMATION_SCHEMA` de todas las tablas, columnas 0 tabla · 1 columna · 2 tipo · 3 orden. Sube como `ITT/esquema.tsv` y `TAVAL/esquema.tsv` y sirve para escribir consultas nuevas sin adivinar nombres. No va a la página.
 - **`fl`**, fórmulas (`FormulaArticuloCab/Det`, `ProduccionProcesos`; recursiva hasta 6 niveles, se toma la fórmula de número menor y la cantidad va por unidad del producto):
   - 0 código del producto · 1 descripción del producto · 2 nivel · 3 etapa · 4 código del componente · 5 descripción
