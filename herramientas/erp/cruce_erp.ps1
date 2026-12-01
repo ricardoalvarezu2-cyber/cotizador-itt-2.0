@@ -340,7 +340,7 @@ try {
   $J = { param($s) [System.Web.HttpUtility]::JavaScriptStringEncode($s) }
   $partes = @()
   foreach ($d in $datosEmp) {
-    $partes += ('{nombre: "' + (& $J $d.nombre) + '", sc: "' + (& $J $d.sc) + '", oc: "' + (& $J $d.oc) + '", rem: "' + (& $J $d.rem) + '", pr: "' + (& $J $d.pr) + '", vt: "' + (& $J $d.vt) + '", fl: "' + (& $J $d.fl) + '", rcl: "' + (& $J $d.rcl) + '", fcl: "' + (& $J $d.fcl) + '"}')
+    $partes += ('{nombre: "' + (& $J $d.nombre) + '", sc: "' + (& $J $d.sc) + '", oc: "' + (& $J $d.oc) + '", rem: "' + (& $J $d.rem) + '", pr: "' + (& $J $d.pr) + '", vt: "' + (& $J $d.vt) + '", fl: "' + (& $J $d.fl) + '", rcl: "' + (& $J $d.rcl) + '", fcl: "' + (& $J $d.fcl) + '", vco: "' + (& $J $d.vco) + '", cfa: "' + (& $J $d.cfa) + '"}')
   }
   $datos = 'window.DATOS_ERP = {' +
     'fecha: "' + (& $J (Get-Date).ToString('dd/MM/yyyy HH:mm')) + '", ' +
