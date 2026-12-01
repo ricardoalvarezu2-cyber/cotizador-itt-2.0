@@ -576,7 +576,7 @@ var Cruce = (function () {
       var cant = num(r[6]), imp = num(r[8]), usd = esUSD(r[9]), tc = num(r[10]) > 1 ? num(r[10]) : num(r[11]);
       var impUSD = usd ? imp : (tc > 1 ? imp / tc : null);
       return { nv: String(+r[0]), fecha: fISO(r[1]), cliente: r[2], ocCli: r[3], cod: r[4], desc: r[5], cant: cant, unitOrig: cant ? imp / cant : null, importe: imp, mon: r[9],
-        importeUSD: impUSD == null ? null : Math.round(impUSD * 100) / 100, entrega: fISO(r[12]), entregado: num(r[13]), formula: r[14] === '1', leyenda: r[15], item: r[16] };
+        importeUSD: impUSD == null ? null : Math.round(impUSD * 100) / 100, entrega: fISO(r[12]), entregado: num(r[13]), formula: r[14] === '1', leyenda: r[15], item: r[16], vendedor: r[17] || '', remito: r[18] || '', factura: r[19] || '' };
     });
     var tag = function (a) { a.forEach(function (x) { x.emp = emp; }); };
     tag(sc); tag(ocs); tag(forms); tag(precios); tag(ventas);
@@ -803,17 +803,17 @@ if (typeof module !== 'undefined') module.exports = Cruce;
     const V = {}, multi = (st.empresas || []).length > 1;
     const E1 = (fn) => multi ? [['Empresa', fn]] : [];
     if (st.equipos) V.equ = { nombre: 'Equipos vendidos', rows: st.equipos,
-      cols: E1(e => e.emp).concat([['NV', e => e.nv, 'num'], ['Fecha NV', e => e.fecha, 'num'], ['Cliente', e => e.cliente], ['OC cliente', e => e.ocCli], ['Código', e => e.cod], ['Descripción', e => e.desc, 'wide'], ['Cant.', e => e.cant, 'num'],
+      cols: E1(e => e.emp).concat([['NV', e => e.nv, 'num'], ['Fecha NV', e => e.fecha, 'num'], ['Cliente', e => e.cliente], ['Vendedor', e => e.vendedor], ['OC cliente', e => e.ocCli], ['Código', e => e.cod], ['Descripción', e => e.desc, 'wide'], ['Cant.', e => e.cant, 'num'],
         ['Precio venta s/IVA', e => e.importeUSD == null ? (e.importe ? $$(e.importe) + ' ' + e.mon : '') : U(e.importeUSD), 'num'],
         ['Costo materiales s/IVA', e => e.costo == null ? '' : U(e.costo), 'num'], ['Margen', e => e.margen == null ? '' : U(e.margen), 'num'], ['Margen %', e => e.margenPct == null ? '' : String(e.margenPct).replace('.', ',') + ' %', 'num'],
         ['Piezas con precio', e => e.cobertura == null ? '' : e.cobertura + ' %' + (e.sinPrecio ? ' (faltan ' + e.sinPrecio + ')' : ''), 'num'],
-        ['Entregado', e => e.entregado + ' de ' + e.cant, 'num'], ['Fecha entrega', e => e.entrega, 'num'],
+        ['Entregado', e => e.entregado + ' de ' + e.cant, 'num'], ['Fecha entrega', e => e.entrega, 'num'], ['Remito', e => e.remito, 'multi'], ['Factura', e => e.factura, 'multi'],
         ['Materiales', e => e.tieneF ? '<button class="add" data-ver-eq="' + esc(e.cod) + '">Ver materiales</button>' : '<span class="sd" style="color:var(--mute)">sin fórmula</span>', 'btn']]),
-      sel: E1(e => e.emp).concat([['Cliente', e => e.cliente || '(sin dato)'], ['NV', e => e.nv], ['¿Tiene fórmula?', e => e.tieneF ? 'Sí' : 'No'], ['Entrega', e => e.entregado >= e.cant ? 'Entregado' : e.entregado > 0 ? 'Entregado parcial' : 'Pendiente']]),
+      sel: E1(e => e.emp).concat([['Cliente', e => e.cliente || '(sin dato)'], ['Vendedor', e => e.vendedor || '(sin dato)'], ['NV', e => e.nv], ['¿Tiene fórmula?', e => e.tieneF ? 'Sí' : 'No'], ['Entrega', e => e.entregado >= e.cant ? 'Entregado' : e.entregado > 0 ? 'Entregado parcial' : 'Pendiente']]),
       fecha: e => e.fecha,
-      excel: () => ({ enc: ['Empresa', 'NV', 'Fecha NV', 'Cliente', 'OC cliente', 'Código', 'Descripción', 'Cant.', 'Precio venta US$ s/IVA', 'Moneda original', 'Importe moneda original', 'Costo materiales US$ s/IVA', 'Margen US$', 'Margen %', 'Piezas con precio %', 'Piezas sin precio', 'Entregado', 'Fecha entrega', '¿Tiene fórmula?'],
-        filas: e => [e.emp || '', +e.nv, e.fecha, e.cliente, e.ocCli, e.cod, e.desc, e.cant, e.importeUSD, e.mon, e.importe, e.costo, e.margen, e.margenPct, e.cobertura, e.sinPrecio, e.entregado, e.entrega, e.tieneF ? 'Sí' : 'No'],
-        anchos: [9, 7, 11, 28, 16, 24, 40, 6, 14, 10, 14, 14, 12, 9, 10, 9, 9, 11, 9], color: [] }) };
+      excel: () => ({ enc: ['Empresa', 'NV', 'Fecha NV', 'Cliente', 'OC cliente', 'Código', 'Descripción', 'Cant.', 'Precio venta US$ s/IVA', 'Moneda original', 'Importe moneda original', 'Costo materiales US$ s/IVA', 'Margen US$', 'Margen %', 'Piezas con precio %', 'Piezas sin precio', 'Entregado', 'Fecha entrega', '¿Tiene fórmula?', 'Vendedor', 'Remito', 'Factura'],
+        filas: e => [e.emp || '', +e.nv, e.fecha, e.cliente, e.ocCli, e.cod, e.desc, e.cant, e.importeUSD, e.mon, e.importe, e.costo, e.margen, e.margenPct, e.cobertura, e.sinPrecio, e.entregado, e.entrega, e.tieneF ? 'Sí' : 'No', e.vendedor, e.remito, e.factura],
+        anchos: [9, 7, 11, 28, 16, 24, 40, 6, 14, 10, 14, 14, 12, 9, 10, 9, 9, 11, 9, 18, 18, 18], color: [] }) };
     if (st.fx) V.form = { nombre: 'Fórmulas vs SC-OC', rows: st.fx,
       cols: (st.porForm ? [['Fórmula', a => a.formulas, 'multi'], ['Descripción fórmula', a => a.formDesc]] : []).concat([['Código', a => a.cod], ['Descripción', a => a.desc, 'wide'], ['Tipo', a => a.tipo], ['Necesario', a => a.nec + ' ' + a.med, 'num'], ['Situación', a => a.sit, 'tag'], ['N° SC', a => a.scs], ['Pedido en SC', a => a.pedido, 'num'], ['Falta pedir', a => a.falta || '', 'num'], ['N° OC', a => a.ocs], ['Cant. OC', a => a.cantOC, 'num'], ['Estado OC', a => a.estado, 'tag'], ['Proveedor', a => a.prov], ['Entrega', a => a.entrega], ['Últ. precio unit. s/IVA', a => U(a.unitUSD), 'num'], ['Costo s/IVA', a => U(a.costoUSD), 'num'], ['Precio tomado de', a => a.precioRef]].concat(st.porForm ? [] : [['Fórmula', a => a.formulas]]).concat([['Etapa', a => a.etapas]])),
       sel: [['Situación', a => a.sit], ['Tipo', a => a.tipo], ['Fórmula', a => a.formulas, 'multi'], ['Estado OC', a => a.estado || '(sin OC)'], ['Proveedor', a => a.prov || '(sin OC)']],

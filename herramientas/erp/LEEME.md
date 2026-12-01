@@ -6,7 +6,8 @@ Herramienta hecha por Matías y registrada en el repositorio el 26-11-2026. Lee 
 
 | Archivo | Qué hace |
 |---|---|
-| `ACTUALIZAR.bat` | Lo único que se ejecuta. Desbloquea los archivos de la carpeta y corre `cruce_erp.ps1` **como texto** (`[scriptblock]::Create`), pasándole la carpeta en `CRUCE_DIR`. Así Windows no muestra la "Advertencia de seguridad" de archivos bajados de Internet o en unidad de red (pasó en `N:` el 26-11-2026). |
+| `PROGRAMAR_TAREA.bat` | (01-12-2026) Programa `ACTUALIZAR.bat /auto` una vez por día en el Programador de tareas de Windows (`schtasks`, tarea «Cotizador ITT - Actualizar ERP», hora a elección, 07:00 por defecto). Corre con el usuario de la PC cuando tiene la sesión iniciada, así ve `N:`. |
+| `ACTUALIZAR.bat` | Lo único que se ejecuta. Con `/auto` (modo automático): no pregunta nada (sin token o con errores de lectura no sube y deja la copia anterior), no abre el navegador ni espera a GitHub Pages, y anota todo en `actualizar.log`. Desbloquea los archivos de la carpeta y corre `cruce_erp.ps1` **como texto** (`[scriptblock]::Create`), pasándole la carpeta en `CRUCE_DIR`. Así Windows no muestra la "Advertencia de seguridad" de archivos bajados de Internet o en unidad de red (pasó en `N:` el 26-11-2026). |
 | `cruce_erp.ps1` | Baja la última plantilla del repositorio, se conecta a cada base, corre 6 consultas (solo `SELECT`), arma la página, sube todo a la rama `datos-erp` y abre la página de GitHub Pages. |
 | `plantilla.html` | La página. Lleva adentro xlsx-js-style 1.2.0-beta para leer y escribir Excel. Sin datos funciona en modo manual: se arrastran los reportes .xls del sistema. |
 | `ITTSA_ERP.udl`, `Taval_ERP.udl` | Conexiones OLE DB. **No están en el repositorio** porque tienen la contraseña (`.gitignore`); están en la carpeta de la PC de ITT. |
@@ -101,6 +102,8 @@ Pedido de Matías: tener la base de ITT y de Taval accesible desde cualquier lad
   - 0 N° NV · 1 fecha · 2 cliente · 3 OC del cliente · 4 código · 5 descripción · 6 cantidad · 7 precio · 8 importe · 9 moneda
   - 10 cotización del renglón · 11 cotización de la cabecera · 12 entrega · 13 entregado
   - 14 tiene fórmula (1/0) · 15 leyenda · 16 N° de ítem
+  - **Pendiente (Matías, 01-12-2026):** 17 vendedor · 18 remito(s) · 19 factura(s). La página ya tiene las columnas Vendedor, Remito y Factura en Equipos vendidos (y el filtro por vendedor), vacías hasta que la consulta las traiga. Falta escribir el SQL con `esquema.tsv` y mandar el zip.
+- **`es`**, estructura de la base (01-12-2026, opcional: si falla no frena la subida): `INFORMATION_SCHEMA` de todas las tablas, columnas 0 tabla · 1 columna · 2 tipo · 3 orden. Sube como `ITT/esquema.tsv` y `TAVAL/esquema.tsv` y sirve para escribir consultas nuevas sin adivinar nombres. No va a la página.
 - **`fl`**, fórmulas (`FormulaArticuloCab/Det`, `ProduccionProcesos`; recursiva hasta 6 niveles, se toma la fórmula de número menor y la cantidad va por unidad del producto):
   - 0 código del producto · 1 descripción del producto · 2 nivel · 3 etapa · 4 código del componente · 5 descripción
   - 6 unidad · 7 cantidad por unidad · 8 `SE` (tiene fórmula propia) o `MP` · 9 proceso · 10 ruta de ids (`a/b/c`)

@@ -24,6 +24,9 @@ $ErrorActionPreference = 'Stop'
 # ACTUALIZAR.bat lo corre como texto (sin la advertencia de seguridad de Windows) y pasa la carpeta en CRUCE_DIR
 $carpeta = if ($env:CRUCE_DIR) { $env:CRUCE_DIR.TrimEnd('\') } elseif ($PSCommandPath) { Split-Path -Parent $PSCommandPath } else { (Get-Location).Path }
 $plantilla = Join-Path $carpeta 'plantilla.html'
+# Modo automatico (tarea programada de Windows: ACTUALIZAR.bat /auto): no pregunta nada, no abre el navegador y deja todo en actualizar.log
+$AUTO = ($env:CRUCE_AUTO -eq '1')
+if ($AUTO) { try { Start-Transcript -Path (Join-Path $carpeta 'actualizar.log') -Append | Out-Null } catch {} ; Write-Host ("=== Corrida automatica " + (Get-Date).ToString('dd-MM-yyyy HH:mm') + " ===") }
 $salida = Join-Path $carpeta 'Cruce SC-OC (sistema).html'
 # Bajar la ultima plantilla del repositorio (los cambios que se hacen en la planilla llegan solos). Si no hay Internet, usa la local.
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -35,13 +38,14 @@ try {
     Write-Host "Plantilla actualizada desde el repositorio." -ForegroundColor Green
   } else { Write-Host "La plantilla del repositorio no es valida: uso la local." -ForegroundColor Yellow }
 } catch { Write-Host ("No pude bajar la plantilla del repositorio (uso la local): " + $_.Exception.Message) -ForegroundColor Yellow }
-if (-not (Test-Path $plantilla)) { Write-Host "Falta plantilla.html en $carpeta" -ForegroundColor Red; Read-Host "Enter para salir"; exit }
+if (-not (Test-Path $plantilla)) { Write-Host "Falta plantilla.html en $carpeta" -ForegroundColor Red; if (-not $AUTO) { Read-Host "Enter para salir" } else { try { Stop-Transcript | Out-Null } catch {} }; exit }
 Add-Type -AssemblyName System.Web
 $inv = [System.Globalization.CultureInfo]::InvariantCulture
 $desde = (Get-Date).AddMonths(-$MESES_ATRAS)
 $desdeSQL = $desde.ToString('yyyyMMdd')
 $desdeVentasSQL = (Get-Date).AddMonths(-$MESES_VENTAS).ToString('yyyyMMdd')
 $errores = @()
+$avisos = @()   # lecturas opcionales que fallaron: se informan pero no frenan la subida
 
 $BLOQUES = [ordered]@{
   sc  = @{ arch = 'solicitudes.tsv';    enc = 'N_SC','Fecha','Comentario','Centro_costo','Baja','Final','Usuario_ingreso','Usuario_autorizo','Id_renglon','Codigo','Descripcion','Unidad','Cant_pedida','Cant_autorizada','Cant_en_OC','Fecha_limite','Rechazado','Concepto' }
@@ -49,6 +53,7 @@ $BLOQUES = [ordered]@{
   rem = @{ arch = 'remitos.tsv';        enc = 'Id_renglon_OC','N_remito','Fecha' }
   pr  = @{ arch = 'precios.tsv';        enc = 'Codigo','Fecha','N_OC','Proveedor','Cantidad','Importe','Moneda','Cotiz_renglon','Cotiz_cabecera','Descripcion','Unidad','Orden' }
   vt  = @{ arch = 'ventas_nv.tsv';      enc = 'N_NV','Fecha','Cliente','OC_cliente','Codigo','Descripcion','Cantidad','Precio','Importe','Moneda','Cotiz_renglon','Cotiz_cabecera','Entrega','Entregado','Tiene_formula','Leyenda','Item' }
+  es  = @{ arch = 'esquema.tsv';        enc = 'Tabla','Columna','Tipo','Orden' }
   fl  = @{ arch = 'formulas.tsv';       enc = 'Producto','Desc_producto','Nivel','Etapa','Componente','Desc_componente','Unidad','Cant_por_unidad','Tipo_SE_MP','Proceso','Ruta' }
 }
 
@@ -60,6 +65,7 @@ function SubirRepo($archivos, $mensaje) {
     # Bloc de notas suele guardarlo como github_token.txt.txt
     $otro = Get-ChildItem -LiteralPath $carpeta -Filter 'github_token*' -File -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($otro) { $rutaTok = $otro.FullName }
+    elseif ($AUTO) { throw ("falta el archivo " + $TOKEN_ARCH + ": correr ACTUALIZAR.bat a mano una vez para cargar el token") }
     else {
       Write-Host ""
       Write-Host "Falta el token de GitHub (se pide una sola vez; ver LEEME.txt para crearlo)." -ForegroundColor Yellow
@@ -99,7 +105,7 @@ function SubirRepo($archivos, $mensaje) {
   else { [void](& $post "$api/refs" (ConvertTo-Json @{ ref = "refs/heads/$RAMA_DATOS"; sha = $c.sha } -Compress)) }
 }
 
-function Leer($nombre, $sql) {
+function Leer($nombre, $sql, $opcional = $false) {
   Write-Host ("  " + $script:empActual + ": leyendo " + $nombre + "...") -NoNewline
   $sb = New-Object System.Text.StringBuilder
   try {
@@ -122,7 +128,8 @@ function Leer($nombre, $sql) {
   } catch {
     Write-Host " ERROR" -ForegroundColor Red
     Write-Host ("    " + $_.Exception.Message) -ForegroundColor Red
-    $script:errores += ($script:empActual + ' - ' + $nombre + ': ' + $_.Exception.Message)
+    if ($opcional) { $script:avisos += ($script:empActual + ' - ' + $nombre + ': ' + $_.Exception.Message) }
+    else { $script:errores += ($script:empActual + ' - ' + $nombre + ': ' + $_.Exception.Message) }
   }
   return $sb.ToString()
 }
@@ -257,8 +264,18 @@ ORDER BY r.CodInternoArti, X.etapa, X.nivel
 OPTION (MAXRECURSION 10)
 "@
 
+  # Estructura de la base (tablas y columnas): la usa Claude para armar consultas nuevas sin adivinar nombres. Opcional.
+  $qEs = @"
+SELECT c.TABLE_NAME, c.COLUMN_NAME, c.DATA_TYPE, c.ORDINAL_POSITION
+FROM INFORMATION_SCHEMA.COLUMNS c
+JOIN INFORMATION_SCHEMA.TABLES t ON t.TABLE_NAME = c.TABLE_NAME AND t.TABLE_SCHEMA = c.TABLE_SCHEMA
+WHERE t.TABLE_TYPE = 'BASE TABLE'
+ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION
+"@
+  $es = Leer 'estructura de la base (tablas y columnas)' $qEs $true
+
   $script:cn.Close()
-  return @{ nombre = $emp.nombre; sc = $sc; oc = $oc; rem = $rem; pr = $pr; vt = $vt; fl = $fl }
+  return @{ nombre = $emp.nombre; sc = $sc; oc = $oc; rem = $rem; pr = $pr; vt = $vt; fl = $fl; es = $es }
 }
 
 try {
@@ -290,7 +307,8 @@ try {
     $subir = $true
     if ($errores.Count -gt 0) {
       Write-Host "Hubo errores de lectura: la copia del repositorio quedaria incompleta y reemplazaria la anterior." -ForegroundColor Yellow
-      $subir = (Read-Host "Subir igual? (s/n)") -match '^[sS]'
+      if ($AUTO) { $subir = $false; Write-Host "Modo automatico: no se sube (queda la copia anterior)." -ForegroundColor Yellow }
+      else { $subir = (Read-Host "Subir igual? (s/n)") -match '^[sS]' }
     }
     if ($subir) {
       try {
@@ -303,7 +321,9 @@ try {
           ("- Ventas (NV) desde: " + (Get-Date).AddMonths(-$MESES_VENTAS).ToString('dd-MM-yyyy') + " (" + $MESES_VENTAS + " meses)"),
           ("- Formulas: productos " + $FORMULAS + " y los vendidos en el periodo"),
           ("- PC: " + $env:COMPUTERNAME + " / usuario " + $env:USERNAME),
-          ("- Errores: " + $(if ($errores.Count) { $errores -join ' | ' } else { 'ninguno' })), "",
+          ("- Errores: " + $(if ($errores.Count) { $errores -join ' | ' } else { 'ninguno' })),
+          ("- Avisos (lecturas opcionales): " + $(if ($avisos.Count) { $avisos -join ' | ' } else { 'ninguno' })),
+          ("- Modo: " + $(if ($AUTO) { 'automatico (tarea programada)' } else { 'manual' })), "",
           "| Empresa | Archivo | Filas |", "|---|---|---|")
         foreach ($d in $datosEmp) {
           foreach ($k in $BLOQUES.Keys) {
@@ -322,7 +342,8 @@ try {
         $arch['.nojekyll'] = [byte[]]@(10)
         SubirRepo $arch ("Datos ERP " + (Get-Date).ToString('dd-MM-yyyy HH:mm') + " (" + $env:COMPUTERNAME + ")")
         Write-Host "Copia subida al repositorio." -ForegroundColor Green
-        # Esperar a que GitHub Pages publique la version nueva y abrir el link
+        # Esperar a que GitHub Pages publique la version nueva y abrir el link (en modo automatico, no)
+        if ($AUTO) { $abrioWeb = $true } else {
         Write-Host ("Esperando que se publique la pagina web (" + $PAGINA_URL + ")...") -NoNewline
         $listo = $false
         for ($i = 0; $i -lt 24 -and -not $listo; $i++) {
@@ -332,6 +353,7 @@ try {
         if ($listo) { Write-Host " publicada" -ForegroundColor Green } else { Write-Host " todavia no (puede tardar unos minutos mas; si ves datos viejos, recarga la pagina)" -ForegroundColor Yellow }
         Write-Host "Abriendo la pagina web..." -ForegroundColor Green
         Start-Process ($PAGINA_URL + '?v=' + $sello); $abrioWeb = $true
+        }
       } catch {
         Write-Host ("No pude subir la copia al repositorio: " + $_.Exception.Message) -ForegroundColor Red
         $errores += ('Subida al repositorio: ' + $_.Exception.Message)
@@ -340,14 +362,16 @@ try {
   }
 
   # Si no se pudo subir, se abre la copia local como respaldo
-  if (-not $abrioWeb) { Write-Host "Abriendo la copia local (no se pudo usar la pagina web)..." -ForegroundColor Yellow; Start-Process $salida }
+  if (-not $abrioWeb -and -not $AUTO) { Write-Host "Abriendo la copia local (no se pudo usar la pagina web)..." -ForegroundColor Yellow; Start-Process $salida }
 
   if ($errores.Count -gt 0) {
     Write-Host ""
     Write-Host "Hubo errores (ver arriba). Copialos y mandaselos a Claude." -ForegroundColor Yellow
-    Read-Host "Enter para cerrar"
-  } else { Start-Sleep -Seconds 3 }
+    if (-not $AUTO) { Read-Host "Enter para cerrar" }
+  } elseif (-not $AUTO) { Start-Sleep -Seconds 3 }
+  if ($avisos.Count) { Write-Host ("Avisos (no frenan): " + ($avisos -join ' | ')) -ForegroundColor Yellow }
 } catch {
   Write-Host ("ERROR: " + $_.Exception.Message) -ForegroundColor Red
-  Read-Host "Enter para cerrar"
+  if (-not $AUTO) { Read-Host "Enter para cerrar" }
 }
+if ($AUTO) { try { Stop-Transcript | Out-Null } catch {} }

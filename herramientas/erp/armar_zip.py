@@ -10,7 +10,7 @@ import os, zipfile
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 ARCHIVOS = [('ACTUALIZAR.bat', 'ACTUALIZAR.bat'), ('cruce_erp.ps1', 'cruce_erp.ps1'),
-            ('plantilla.html', 'plantilla.html'), (os.path.join('zip', 'LEEME.txt'), 'LEEME.txt')]
+            ('plantilla.html', 'plantilla.html'), ('PROGRAMAR_TAREA.bat', 'PROGRAMAR_TAREA.bat'), (os.path.join('zip', 'LEEME.txt'), 'LEEME.txt')]
 
 
 def main():
