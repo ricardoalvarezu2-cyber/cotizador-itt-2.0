@@ -85,11 +85,11 @@ def scs_citadas(texto):
             continue
         base = None
         for n in re.findall(r'\d+', m.group(2)):
-            if len(n) == 4 and n[0] == '2':
+            if (len(n) == 4 and n[0] == '2') or len(n) == 5:  # ITT: 4 dígitos con 2; Taval: 5 dígitos
                 base = n; out.add(n)
-            elif len(n) == 2 and base and int(base[:2] + n) > int(base):
-                out.add(base[:2] + n)
-            elif len(n) == 4:
+            elif len(n) == 2 and base and int(base[:-2] + n) > int(base):
+                out.add(base[:-2] + n)
+            elif len(n) >= 4:
                 break
     return out
 

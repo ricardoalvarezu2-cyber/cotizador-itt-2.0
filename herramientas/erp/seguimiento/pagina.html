@@ -459,7 +459,7 @@ tr.seg td.c-star{box-shadow:none}
     const out = new Set(), re = /(SCE|SC|NV)\s*([\d\s,y\-]+)/gi; let m;
     while ((m = re.exec(t || ""))) { if (m[1].toUpperCase() === "SCE") { for (const n of m[2].match(/\d+/g) || []) out.add("SCE " + nv0(n)); continue; }
       let base = null; for (const n of m[2].match(/\d+/g) || []) {
-      if (n.length === 4 && n[0] === "2") { base = n; out.add(n); } else if (n.length === 2 && base && +(base.slice(0, 2) + n) > +base) out.add(base.slice(0, 2) + n); else if (n.length === 4) break; } }
+      if ((n.length === 4 && n[0] === "2") || n.length === 5) { base = n; out.add(n); } else if (n.length === 2 && base && +(base.slice(0, -2) + n) > +base) out.add(base.slice(0, -2) + n); else if (n.length >= 4) break; } }
     return out;
   }
   const cacheV = new Map();

@@ -546,3 +546,8 @@ Un subagente comparó 2.506 precios contra sus originales (`auditorias/2026-10-2
 - **Qué pasó:** la corrida «Buscar actualización» (fire_trigger con texto «NO mandes el mail») corrió primero en modo normal: el texto extra llega como un segundo mensaje, después de que termina el primer turno. Si la tarea hubiera tenido Gmail, habría mandado el mail.
 - **Corrección:** el primer turno solo trabaja si es la hora programada (envio.hora a +45 min, envio.dias); si no, espera el mensaje de la página, que decide el modo. Tampoco se repite el mail si el informe de hoy ya dice «Enviado a». En `seguimiento/tarea_diaria.md` y en el prompt de la tarea.
 - **Además:** las sesiones de tareas programadas no pueden subir al repo ni tienen herramientas de tareas (no pueden cambiar su propio horario) ni Gmail salvo que se agregue el conector a la tarea desde claude.ai.
+
+## 01-12-2026 · ERP: las OC de Taval no se vinculaban con sus SC
+- **Qué pasó:** el reconocimiento de «SC n» en los comentarios de las OC solo aceptaba números de 4 dígitos que empiezan con 2 (los de ITT). Las SC de Taval tienen 5 dígitos (16xxx): 111 OC de Taval quedaban sin vincular en la planilla y en el seguimiento.
+- **Corrección:** acepta 4 dígitos con 2 (ITT) o 5 dígitos (Taval), y la abreviatura «SC 16568, 69». También se reconocen las SCE («SCE 744»).
+- **Prevención:** al sumar una empresa o un tipo de comprobante, revisar con los datos reales el formato de los números que se buscan en textos libres.
