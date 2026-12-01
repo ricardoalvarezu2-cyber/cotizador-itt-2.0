@@ -8,6 +8,9 @@
         y arma el informe: una sección por NV con una introducción corta y después solo los cambios; las NV con más cambios
         primero y "Sin cambios" en las demás. Con dejar_completadas, lista en "dejar_de_seguir" las NV completadas
         (todo entregado y facturado) para que la tarea las saque de la configuración.
+    python herramientas/erp/seguimiento.py informe --config config.json --base erp_anterior.json [--previo informe_de_hoy.json] --salida informe.json
+        Así lo usa la tarea diaria: compara la última lectura (rama datos-erp) contra la foto anterior, que es el erp.json publicado
+        en la página; con --previo suma los cambios al informe ya guardado hoy (corrida manual y después la programada).
     python herramientas/erp/seguimiento.py mail --informe informe.json --salida mail  → mail.txt y mail.html para el envío diario.
 
 Vínculo de una SC u OC con la NV n (mismas reglas que la página, función `vinculos` de pagina.html):
@@ -298,6 +301,65 @@ def mail(inf):
     return '\n'.join(txt), ''.join(h)
 
 
+# ---------------------------------------------------------------- cambios contra la foto anterior publicada en la página
+# La tarea diaria no puede subir al repositorio (sus sesiones no tienen permiso de escritura), así que la foto del día anterior
+# es el erp.json publicado junto a la página: se baja, se compara con la lectura nueva (rama datos-erp) y, después del informe,
+# se publica el erp.json nuevo, que queda como foto para la próxima corrida. Mismas reglas de comparación que historial.py.
+CLAVE_HIST = {'vt': 'ventas_nv.tsv', 'sc': 'solicitudes.tsv', 'oc': 'ordenes_compra.tsv', 'rem': 'remitos.tsv',
+              'rcl': 'remitos_clientes.tsv', 'fcl': 'facturas_clientes.tsv', 'fl': 'formulas.tsv'}
+
+
+def filas_json(t):
+    enc = t.get('enc', [])
+    return [dict(zip(enc, l.split('\t') + [''] * (len(enc) - len(l.split('\t'))))) for l in t.get('tsv', '').split('\n') if l]
+
+
+def cambios_contra_base(base, ref):
+    """{fecha, leido, anterior, cambios} de la lectura `ref` (datos-erp) contra la foto `base` (erp.json publicado)."""
+    sys.path.insert(0, AQUI)
+    import historial as H
+    leeme = git('show', f'{ref}:LEEME.md').stdout
+    leido = next((l.split(':', 1)[1].strip() for l in leeme.splitlines() if l.startswith('- Leido:')), '')
+    out = {'leido': leido, 'anterior': base.get('leido', ''), 'cambios': {}, 'resumen_cambios': {}}
+    if not base.get('emp') or base.get('leido') == leido:
+        return out
+    dc, dv = H.desde_de(leeme, 'SC, OC y remitos desde'), H.desde_de(leeme, 'Ventas (NV) desde')
+    for emp in EMPRESAS:
+        for k, tabla in CLAVE_HIST.items():
+            viejo = base['emp'].get(emp, {}).get(k)
+            r = git('show', f'{ref}:{emp}/{ARCH[k]}', ok=True)
+            if viejo is None or r.returncode:
+                continue  # tabla que alguna de las dos lecturas no trae: no se compara
+            nuevo = leer_tsv(r.stdout)
+            cs = H.comparar(tabla, filas_json(viejo), nuevo, dv if k in ('vt', 'rcl', 'fcl') else dc)
+            if cs:
+                out['cambios'].setdefault(emp, {})[tabla] = cs
+                out['resumen_cambios'][f'{emp}/{tabla}'] = {t: sum(1 for c in cs if c['tipo'] == t) for t in ('alta', 'cambio', 'baja')}
+    return out
+
+
+def unir(previo, nuevo):
+    """Suma al informe ya guardado hoy (`previo`) los cambios del nuevo, sin repetir; el resto lo toma del nuevo."""
+    viejos = {x['clave']: x for x in previo.get('nvs', [])}
+    for x in nuevo['nvs']:
+        p = viejos.get(x['clave'])
+        if not p:
+            continue
+        vistos = {i['texto'] for i in x['items']}
+        x['items'] = [i for i in p.get('items', []) if i['texto'] not in vistos] + x['items']
+        x['items'].sort(key=lambda i: (i['nivel'] != 'atencion', i['tipo']))
+        x['sin_cambios'] = not x['items']
+        x['atencion'] = sum(1 for i in x['items'] if i['nivel'] == 'atencion')
+    nuevo['nvs'].sort(key=lambda x: (-len(x['items']), -x['atencion'], x['emp'], int(x['nv'])))
+    n = sum(len(x['items']) for x in nuevo['nvs'])
+    a = sum(x['atencion'] for x in nuevo['nvs'])
+    nuevo['resumen'] = (f"{n} cambio(s) en {sum(1 for x in nuevo['nvs'] if x['items'])} de {len(nuevo['nvs'])} NV seguidas"
+                        + (f"; {a} para mirar hoy" if a else '') + '.') if n else f"Sin cambios en las {len(nuevo['nvs'])} NV seguidas."
+    if previo.get('anterior'):
+        nuevo['anterior'] = previo['anterior']
+    return nuevo
+
+
 def exportar_json(salida):
     git('fetch', '-q', remoto(), 'datos-erp')
     ref = git('rev-parse', 'FETCH_HEAD').stdout.strip()
@@ -329,14 +391,29 @@ def main():
     if a[0] == 'json':
         return exportar_json(op('--salida', 'erp.json'))
     config = json.load(open(op('--config'), encoding='utf-8'))
+    import datetime
+    hoy = op('--hoy') or (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=3)).strftime('%Y-%m-%d')
     r = remoto()
-    git('fetch', '-q', r, 'erp-historial')
-    hist = git('rev-parse', 'FETCH_HEAD').stdout.strip()
-    fecha = op('--fecha') or max((l.split('/')[-1][:-5] for l in git('ls-tree', '--name-only', hist, 'cambios/', ok=True).stdout.split()), default='')
-    if not fecha:
-        sys.exit('Todavía no hay cambios registrados (hace falta una segunda lectura).')
-    cambios = json.loads(git('show', f'{hist}:cambios/{fecha}.json').stdout)
-    inf = informe(config, cambios, cargar(hist, 'ultima/'))
+    git('fetch', '-q', r, 'datos-erp')
+    ref = git('rev-parse', 'FETCH_HEAD').stdout.strip()
+    base = json.load(open(op('--base'), encoding='utf-8')) if op('--base') else {}
+    cambios = cambios_contra_base(base, ref)
+    cambios['fecha'] = hoy
+    aviso = ''
+    if not base.get('emp'):
+        aviso = f"Primera lectura guardada ({cambios['leido']}): los cambios se informan desde la próxima."
+    elif cambios['leido'] == cambios['anterior']:
+        aviso = (f"No llegó una lectura nueva del sistema desde la última corrida (la última es del {cambios['leido']}). "
+                 "Si dura más de un día, revisar que la PC esté prendida y la tarea «Cotizador ITT - Actualizar ERP».")
+    inf = informe(config, cambios, cargar(ref))
+    if op('--previo'):
+        try:
+            inf = unir(json.load(open(op('--previo'), encoding='utf-8')), inf)
+        except (OSError, ValueError):
+            pass
+    if aviso:
+        inf['aviso'] = aviso
+        inf['resumen'] = aviso + ' ' + inf['resumen']
     json.dump(inf, open(op('--salida', 'informe.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     print(inf['resumen'])
 

@@ -1,38 +1,64 @@
-# Tarea diaria: informe de seguimiento de NV (días y hora según la configuración de la página; 8:27 por defecto)
+# Tarea diaria: informe de seguimiento de NV
 
-Pedido de Matías (01-12-2026). Página: https://claude.ai/artifact/8fDmPLRJ4DkhvCTQWe1w2L (fuente: `herramientas/erp/seguimiento/pagina.html`).
-La página guarda en su base qué NV se siguen (`seguimiento/config` → `{"nvs": ["ITT|471", ...]}`) y muestra los informes
-(`informes/<AAAA-MM-DD>`). Los cambios salen de un programa, sin IA (`historial.py` y `seguimiento.py`); el agente solo
-escribe un resumen corto. Lo único que sale es el mail del informe, solo a los destinatarios de la configuración.
+Tarea programada `trig_01QFZoHWdLEWagE1gF5YfdPy` (los días y la hora salen de la configuración de la página). Pedido de Matías,
+revisado el 01-12-2026. Página: https://claude.ai/artifact/8fDmPLRJ4DkhvCTQWe1w2L. **La página la edita Matías desde otra cuenta:
+nunca publicar la copia del repositorio (`pagina.html`); siempre leer la versión publicada y republicar esa misma, sin cambios.**
 
-## Pasos
-1. Repositorio `ricardoalvarezu2-cyber/cotizador-itt-2.0` (el único vigente). Si no está en la sesión: `add_repo` (access "push"),
-   clonarlo y registrarlo. `git pull origin main`. Leer `CLAUDE.md`.
-2. `python herramientas/erp/historial.py` (guarda la lectura del día en la rama `erp-historial` y escribe `cambios/<fecha>.json`).
-   - Si dice **"ya procesada"**: hoy no hubo lectura nueva del sistema (la PC estaba apagada o el `.bat` falló). Escribir igual
-     el informe del día (paso 6, con mail si está activo) con solo `{"fecha": hoy, "resumen": "Hoy no llegó una lectura nueva del sistema (la última es del <fecha>). Revisar que la PC esté prendida y la tarea «Cotizador ITT - Actualizar ERP».", "nvs": []}` y terminar.
-   - Si dice **"Primera foto"**: no hay contra qué comparar; terminar sin informe.
-3. Leer la configuración: `ArtifactData get` (url de la página, collection `seguimiento`, doc_id `config`; anotar su `version`).
-   Guardarla completa en `config.json` (scratchpad): `nvs`, `dejar_completadas` y `envio` (`activo`, `mails`, `dias`, `hora`, `cron`).
-   - **Horario:** si `envio.cron` existe y es distinto del de esta tarea (`get_trigger` de `trig_01QFZoHWdLEWagE1gF5YfdPy`), aplicarlo con
-     `update_trigger` (solo `cron_expression`). Lo pidió Matías desde la página; vale para las próximas corridas.
-   - Si `nvs` está vacío: informe con resumen "No hay NV seguidas: marcalas en Monitoreo." y seguir al paso 6.
-4. `python herramientas/erp/seguimiento.py informe --config config.json --salida informe.json` (toma el último `cambios/*.json`).
-   Sale una sección por NV (introducción y después solo sus cambios; las NV con más cambios primero; "Sin cambios" en las demás).
-   Con `dejar_completadas`, `informe.json` trae `dejar_de_seguir`: sacar esas NV de `nvs` con `ArtifactData update` del documento
-   `seguimiento/config` (`if_version` = la versión leída en el paso 3).
-5. Agregar a `informe.json` el campo `"texto"`: 2 a 4 líneas en español rioplatense con lo que conviene mirar hoy (los ítems
-   `"nivel": "atencion"` primero: OC con entrega que se atrasa, renglones de NV que cambian cantidad, precio o fecha, bajas, cambios
-   de fórmula). Solo con lo que dice el informe; sin inventar. Si no hay cambios, una línea que lo diga.
-6. **Mail:** si `envio.activo` y hay `mails`: `python herramientas/erp/seguimiento.py mail --informe informe.json --salida mail` y mandar
-   `mail.html` (o `mail.txt` si la herramienta no acepta HTML) a todos los `mails`, asunto «Seguimiento de NV · informe del DD-MM-AAAA»,
-   con el conector de Gmail (cargarlo con ToolSearch "gmail send"). Anotar en `informe.json` el campo `"mail"`: «Enviado a … a las HH:MM»
-   o «No se envió: …» (por ejemplo, si la tarea no tiene el conector de Gmail: se agrega en claude.ai → tareas programadas → editar → conectores).
-   Nunca mandar a otras direcciones que las de la configuración.
-   Después guardar el informe: `ArtifactData set` (collection `informes`, doc_id = la fecha `AAAA-MM-DD` del informe, `file_path` informe.json).
-   Si el documento ya existe, leerlo antes y pasar su `version` como `if_version`.
-7. Actualizar los datos de la página: `python herramientas/erp/seguimiento.py json --salida <scratchpad>/seg/erp.json`, copiar
-   `herramientas/erp/seguimiento/pagina.html` a `<scratchpad>/seg/index.html`, `Artifact read` de la url (hace falta antes de
-   publicar) y `Artifact publish` con `url`, `file_path` = index.html y `files` = {"erp.json": ruta}. Sin `capabilities`
-   (se conservan db, sample, downloads, tts, dictation y mcp).
-8. Respuesta final de una línea: el resumen del informe, si se mandó el mail y si hubo algún error.
+Los cambios salen de un programa, sin IA (`herramientas/erp/seguimiento.py`); el agente solo escribe un resumen corto. Lo único que
+sale hacia afuera es el mail, y solo a las direcciones de `envio.mails`.
+
+**Por qué no se usa el historial del repositorio:** las sesiones de esta tarea no pueden subir al repositorio. La foto del día anterior
+es el `erp.json` publicado junto a la página; cada corrida compara la lectura nueva contra esa foto y, al final, publica el `erp.json`
+nuevo, que queda como foto para la próxima.
+
+## Modo de la corrida
+Mirar si el pedido trae un texto extra (las corridas lanzadas desde la página lo agregan después del prompt):
+- Dice **«MAIL DE PRUEBA»** → modo **prueba** (sección de abajo). No hacer nada más.
+- Dice **«NO mandes el mail»** → modo **manual**: todo igual que el normal, pero sin mandar el mail.
+- Sin texto extra → modo **normal**.
+
+## Modo normal y manual
+1. Clonar el repositorio público, sin pedir permisos: `git clone https://github.com/ricardoalvarezu2-cyber/cotizador-itt-2.0.git`
+   (o `git pull` si ya está). Solo se lee: esta tarea no sube nada al repositorio.
+2. **Configuración:** `ArtifactData get` (url de la página, collection `seguimiento`, doc_id `config`). Anotar su `version` y guardar
+   el documento en `config.json`: `nvs`, `dejar_completadas` y `envio` (`activo`, `mails`, `dias`, `hora`, `cron`).
+3. **Horario:** si `envio.cron` existe, comparar con el de esta tarea (`get_trigger`); si es distinto, `update_trigger` con
+   `cron_expression` = `envio.cron`. Lo pide la página (Ajustes) desde cualquier cuenta. Si las herramientas de tareas no están en
+   la sesión (cargarlas con ToolSearch «trigger»), seguir y avisarlo en la respuesta final.
+4. **Página y foto anterior:** `Artifact read` de la url (guarda la página publicada en un archivo; anotar su ruta) y
+   `Artifact read` con `path` = `erp.json` y `out_dir` en el scratchpad (foto anterior → `erp_anterior.json`).
+5. **Informe ya guardado hoy:** `ArtifactData get` (collection `informes`, doc_id = fecha de hoy `AAAA-MM-DD`, hora de Buenos Aires).
+   Si existe, guardarlo en `previo.json` y anotar su `version`.
+6. `python herramientas/erp/seguimiento.py informe --config config.json --base erp_anterior.json [--previo previo.json] --salida informe.json`.
+   - Siempre sale un informe con la fecha de hoy, una sección por NV seguida, las NV con más cambios primero y **«Sin cambios»** en
+     las demás. Si no llegó una lectura nueva del sistema, el informe lo dice en `aviso`.
+   - Con `--previo`, los cambios de una corrida anterior de hoy (por ejemplo, una manual) se conservan.
+7. **NV completadas:** si `dejar_completadas` es true e `informe.json` trae `dejar_de_seguir`, sacar esas NV de `nvs` con
+   `ArtifactData update` de `seguimiento/config` (`if_version` = la del paso 2). El resumen del informe ya lo avisa.
+8. Agregar a `informe.json` el campo `"texto"`: 2 a 4 líneas en español rioplatense con lo que conviene mirar hoy (primero los ítems
+   `"nivel": "atencion"`). Solo con lo que dice el informe. Si no hay cambios, una línea que lo diga.
+9. **Mail** → agregar a `informe.json` el campo `"mail"` (texto) con uno de estos valores:
+   - Modo manual: `"Corrida manual: sin envío"` (no mandar nada).
+   - `envio.activo` es false o no hay `mails`: `"Envío desactivado"`.
+   - Si no: `python herramientas/erp/seguimiento.py mail --informe informe.json --salida mail` y mandar `mail.html` (o `mail.txt`
+     si la herramienta no acepta HTML) **solo** a las direcciones de `envio.mails`, asunto «Seguimiento de NV · informe del DD-MM-AAAA»,
+     con el conector de Gmail (ToolSearch «gmail send»). Si salió: `"Enviado a <mails separados por coma> (HH:MM)"` (hora de Buenos
+     Aires). Si no: `"No se envió: <motivo>"`. Por ejemplo: «la tarea no tiene el conector de Gmail; agregarlo en claude.ai → tareas
+     programadas → Seguimiento de NV → editar → conectores».
+10. **Guardar el informe:** `ArtifactData set` (collection `informes`, doc_id = fecha de hoy, `file_path` = informe.json; si existía,
+    `if_version` = la del paso 5).
+11. **Actualizar los datos de la página:** `python herramientas/erp/seguimiento.py json --salida <scratchpad>/seg/erp.json`. Leer
+    **todas** las líneas del archivo de la página del paso 4 (la publicación lo exige) y `Artifact publish` con `url`, `file_path` = ese
+    archivo **sin modificarlo** y `files` = {"erp.json": ruta}. Sin `capabilities`. Si la publicación se rechaza porque la página cambió,
+    volver a leerla (paso 4) y publicar de nuevo una vez. Nunca usar `herramientas/erp/seguimiento/pagina.html`.
+12. Respuesta final de una línea: el resumen del informe, el valor de `"mail"` y cualquier error (por ejemplo, horario no aplicado).
+
+## Modo prueba (texto extra «MAIL DE PRUEBA»)
+- **No** leer el sistema, **no** armar ni guardar informes, **no** cambiar la página ni su base.
+- Leer `seguimiento/config` (`ArtifactData get`). Mandar solo a las direcciones que nombra el texto y que además estén en `envio.mails`.
+  Una dirección que no esté en la configuración no se usa: decirlo en la respuesta.
+- Último informe: `ArtifactData list` de `informes` y tomar el de fecha más nueva. Si hay, `seguimiento.py mail --informe` con ese
+  documento para el cuerpo; si no hay, un texto corto que diga que todavía no hay informes.
+- Asunto «Seguimiento de NV · mail de prueba». Arriba del cuerpo: «Esto es una prueba del envío del informe de Seguimiento de NV».
+- Mandar con el conector de Gmail. Respuesta final de una línea: a quién salió, o por qué no salió (por ejemplo, la tarea no tiene el
+  conector de Gmail).

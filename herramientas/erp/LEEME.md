@@ -92,6 +92,13 @@ Pedido de Matías: tener la base de ITT y de Taval accesible desde cualquier lad
     Tiene los botones Seguir y «Preguntarle a Claude». «Sin compra vinculada» no quiere decir que el material falte: puede salir de stock o de una compra de hace más de 12 meses.
   - **Recuerda cada pantalla (01-12-2026):** filtros, búsqueda, «solo las que sigo», NV desplegadas, informe elegido y su búsqueda, conversación del chat (últimos 20 mensajes) y la pestaña donde estabas. Se guarda en la base de la página (`seguimiento/vista`, sirve desde cualquier computadora) y en el navegador como respaldo.
   - **Mail:** lo manda la tarea con el conector de Gmail (`seguimiento.py mail` arma el texto y el HTML). **Pendiente:** agregar el conector de Gmail a la tarea en claude.ai; desde una sesión no se puede asignar.
+- **Revisión del 01-12-2026 (tarde):**
+  - **Las sesiones de la tarea programada no pueden subir al repositorio.** Por eso la foto del día anterior es el `erp.json` publicado junto a la página: `seguimiento.py informe --base erp_anterior.json [--previo informe_de_hoy.json]`.
+  - **Siempre sale el informe del día**, con «Sin cambios» si no hay cambios y un aviso si no llegó una lectura nueva.
+  - **Modos de corrida:** normal, manual («NO mandes el mail» → `mail` = «Corrida manual: sin envío») y prueba («MAIL DE PRUEBA»).
+  - **Campo `mail` en cada informe:** «Enviado a … (HH:MM)», «No se envió: …» o «Envío desactivado».
+  - **La página la edita Matías desde otra cuenta.** La tarea republica la versión publicada, nunca `seguimiento/pagina.html`, que puede estar vieja.
+  - Detalle en `seguimiento/tarea_diaria.md`.
 - **Historial:** `historial.py` guarda cada lectura en la rama `erp-historial` (`ultima/` y `cambios/<fecha>.json`, con altas, bajas y cambios campo por campo, sin IA). Lo que sale del período leído no cuenta como baja. Primera foto: 01-12-2026 09:01.
 - **Vínculos de una NV:** `seguimiento.py` → `vinculos`; la página aplica las mismas reglas.
   - **Seguros:** centro de costo que empieza con «NV-» (en ITT es NV-OP, p. ej. 471-1218), «NV n» en el comentario, la OP de la NV en el comentario, o la OC que cita una SC vinculada.
