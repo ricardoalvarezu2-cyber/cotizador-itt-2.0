@@ -1,144 +1,416 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Seguimiento de NV</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
 <style>
-/* Layout: mesa de control de obras — barra con pestañas, filtros arriba, tabla de NV que se despliega; informes como parte diario. */
+/* Estilo Odoo: barra violeta, panel de control con miga de pan, listas finas, barra de pasos. */
 :root{
-  --bg:#f6f6f3; --panel:#ffffff; --ink:#1d2327; --mute:#5b6670; --line:#d9dcd7; --soft:#eceee9;
-  --accent:#1f5f7a; --accent-ink:#ffffff; --accent-soft:#dcebf2;
-  --ok:#2d7a46; --ok-soft:#dff0e3; --warn:#8a5a00; --warn-soft:#fbefd2; --bad:#a3392f; --bad-soft:#f7e0dc;
-  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --bg:#f9fafb; --panel:#ffffff; --ink:#212529; --mute:#6c757d; --line:#dee2e6; --soft:#f3f4f6; --brand:#714b67; --brand-ink:#ffffff; --brand-soft:#f2e9ef; --link:#017e84; --nav:#714b67; --nav-ink:#f3e9f0; --amber:#8a6100; --amber-soft:#fff6d6; --star:#e9be00; --ok:#0f5132; --ok-soft:#d1e7dd; --info:#055160; --info-soft:#cff4fc; --warn:#664d03; --warn-soft:#fff3cd; --bad:#842029; --bad-soft:#f8d7da;
+  --sh:none; --r:4px;
+  --f-body:"Roboto",system-ui,-apple-system,"Segoe UI",sans-serif; --f-mono:"Roboto",system-ui,-apple-system,"Segoe UI",sans-serif;
 }
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#141a1e; --panel:#1b2328; --ink:#e4e9ec; --mute:#a3b0b9; --line:#34414a; --soft:#222c33;
-  --accent:#7cc0de; --accent-ink:#0b1a22; --accent-soft:#1c3644;
-  --ok:#7fcf98; --ok-soft:#173326; --warn:#e6b65c; --warn-soft:#3a2d12; --bad:#f08a7f; --bad-soft:#3d1f1b; color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#141a1e; --panel:#1b2328; --ink:#e4e9ec; --mute:#a3b0b9; --line:#34414a; --soft:#222c33;
-  --accent:#7cc0de; --accent-ink:#0b1a22; --accent-soft:#1c3644;
-  --ok:#7fcf98; --ok-soft:#173326; --warn:#e6b65c; --warn-soft:#3a2d12; --bad:#f08a7f; --bad-soft:#3d1f1b; color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){ --bg:#1b1d26; --panel:#262a36; --ink:#e4e6eb; --mute:#a4a9b6; --line:#3a3f4d; --soft:#2e3241; --brand:#b48ead; --brand-ink:#1b1d26; --brand-soft:#3b2f3a; --link:#3fb7bd; --nav:#3b2f3a; --nav-ink:#e9dbe5; --amber:#e8c15a; --amber-soft:#3a3115; --star:#f3cc00; --ok:#7fd1a1; --ok-soft:#1d3a2b; --info:#6fd3e6; --info-soft:#173840; --warn:#f0cf6a; --warn-soft:#3b3214; --bad:#f19aa1; --bad-soft:#4a2328; color-scheme:dark; }}
+:root[data-theme="dark"]{ --bg:#1b1d26; --panel:#262a36; --ink:#e4e6eb; --mute:#a4a9b6; --line:#3a3f4d; --soft:#2e3241; --brand:#b48ead; --brand-ink:#1b1d26; --brand-soft:#3b2f3a; --link:#3fb7bd; --nav:#3b2f3a; --nav-ink:#e9dbe5; --amber:#e8c15a; --amber-soft:#3a3115; --star:#f3cc00; --ok:#7fd1a1; --ok-soft:#1d3a2b; --info:#6fd3e6; --info-soft:#173840; --warn:#f0cf6a; --warn-soft:#3b3214; --bad:#f19aa1; --bad-soft:#4a2328; color-scheme:dark; }
 *{box-sizing:border-box;min-width:0}
-body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--f-body)}
-body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--panel)}
-.wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));max-width:1400px;margin:0 auto}
-header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--panel);border-bottom:1px solid var(--line)}
-header .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding-block:10px}
-h1{font-size:19px;font-weight:600;margin:0;letter-spacing:.01em}
-.datos{font:12.5px var(--f-mono);color:var(--mute)}
-nav{display:flex;gap:4px;margin-left:auto}
-nav a{color:var(--mute);text-decoration:none;font-weight:500;padding:8px 12px;border-radius:6px}
-nav a[aria-current="page"]{background:var(--accent);color:var(--accent-ink)}
-nav a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-main{padding-block:20px 60px;display:flex;flex-direction:column;gap:16px}
-h2{font-size:17px;font-weight:600;margin:0;text-wrap:balance}
-p{margin:0;max-width:75ch}
-.mute{color:var(--mute)} .small{font-size:13px}
-.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
-button{font:500 14px var(--f-body);border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:8px 14px;border-radius:6px;cursor:pointer;min-height:40px}
-button:hover{border-color:var(--accent)}
-button.prim{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 var(--f-body);-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:40;background:var(--panel)}
+a{color:var(--brand)}
+.wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));max-width:1320px;margin:0 auto}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* encabezado */
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:color-mix(in srgb,var(--panel) 90%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.hd{display:flex;align-items:center;gap:16px;min-height:66px}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink)}
+.logo{width:38px;height:38px;border-radius:11px;background:var(--brand);color:var(--brand-ink);display:grid;place-items:center;flex:none}
+.logo svg{width:22px;height:22px;stroke-width:2.2}
+.brand b{display:block;font-size:17px;line-height:1.2}
+.brand small{display:block;font-size:12.5px;color:var(--mute)}
+nav{margin-left:auto;display:flex;gap:4px;background:var(--soft);padding:4px;border-radius:12px}
+nav a{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:9px;color:var(--mute);text-decoration:none;font-weight:700;font-size:15px}
+nav a:hover{color:var(--ink)}
+nav a[aria-current="page"]{background:var(--panel);color:var(--brand);box-shadow:var(--sh)}
+main{padding-block:26px 70px}
+.stack{display:flex;flex-direction:column;gap:20px}
+h2{font-size:20px;margin:0;line-height:1.25} h3{font-size:16px;margin:0}
+p{margin:0;max-width:72ch}
+.mute{color:var(--mute)} .small{font-size:14px}
+.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums;font-size:.93em}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;box-shadow:var(--sh)}
+.card-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+/* controles */
+button{font:700 15px var(--f-body);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 16px;min-height:44px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:hover{border-color:var(--brand)}
+button.prim{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+button.link{background:none;border:0;padding:4px 0;min-height:0;color:var(--mute);font-weight:400;text-decoration:underline;text-underline-offset:3px}
 button:disabled{opacity:.5;cursor:default}
-input[type=search],textarea{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:40px}
-.barra{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
-.barra .q{flex:1 1 240px;display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--mute)}
-.chk{display:flex;align-items:center;gap:6px;font-size:14px;min-height:40px}
-/* selección múltiple */
-.ms{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--mute);position:relative}
-.ms summary{list-style:none;min-height:40px;display:flex;align-items:center;padding:0 30px 0 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font-size:14px;min-width:130px;max-width:240px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 55%,transparent);outline-offset:2px}
+input[type=search],input[type=time],textarea{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:46px;width:100%}
+input[type=search]:focus,textarea:focus,input[type=time]:focus{border-color:var(--brand)}
+/* resumen */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px 14px 20px;box-shadow:var(--sh);display:flex;flex-direction:column;gap:2px;position:relative;overflow:hidden}
+.kpi::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--line)}
+.kpi b{font:500 30px/1.1 var(--f-mono);letter-spacing:-.02em}
+.kpi span{color:var(--mute);font-size:14px}
+.k-brand::before{background:var(--brand)} .k-amber::before{background:var(--star)} .k-bad::before{background:var(--bad)} .k-info::before{background:var(--info)}
+.hoy{border-color:color-mix(in srgb,var(--star) 45%,var(--line));background:linear-gradient(var(--amber-soft),var(--panel) 120px)}
+.hoy h2{display:flex;align-items:center;gap:8px}
+.hoy h2 svg{color:var(--star)}
+.hoy ul{list-style:none;margin:10px 0 0;padding:0}
+.hoy li a{display:flex;flex-direction:column;gap:2px;padding:11px 0;border-top:1px solid var(--line);text-decoration:none;color:var(--ink)}
+.hoy li:first-child a{border-top:0}
+.hoy li a:hover .hoy-t{text-decoration:underline}
+.hoy-nv{font-weight:700;font-size:13.5px;color:var(--amber)}
+.bienvenida{display:flex;gap:14px;align-items:center;border:1.5px dashed var(--line);border-radius:var(--r);padding:16px 18px;color:var(--mute)}
+.bienvenida svg{width:30px;height:30px;color:var(--star)}
+.bienvenida b{display:block;color:var(--ink)}
+/* barra de búsqueda y filtros */
+.lista-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.search{position:relative;flex:1 1 320px;display:flex;align-items:center}
+.search > svg{position:absolute;left:13px;color:var(--mute);pointer-events:none}
+.search input{padding-left:42px}
+.search .mic{position:absolute;right:4px;min-height:38px;padding:0 10px;border:0;background:none;color:var(--mute)}
+.search:has(.mic) input{padding-right:48px}
+.mic[aria-pressed="true"]{color:var(--bad)!important}
+.segm{display:inline-flex;background:var(--soft);border-radius:11px;padding:3px}
+.segm button{border:0;background:none;min-height:40px;color:var(--mute);padding:6px 14px}
+.segm button[aria-pressed="true"]{background:var(--panel);color:var(--ink);box-shadow:var(--sh)}
+.segm b{font:600 12px var(--f-mono);background:var(--brand-soft);color:var(--brand);padding:1px 7px;border-radius:99px}
+.only-m{display:none!important}
+.filtros{display:flex;flex-wrap:wrap;gap:10px}
+.ms{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute);font-weight:700;position:relative}
+.ms summary{list-style:none;min-height:44px;display:flex;align-items:center;padding:0 32px 0 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:15px;font-weight:400;min-width:150px;max-width:240px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}
 .ms summary::-webkit-details-marker{display:none}
-.ms summary::after{content:"\25BE";position:absolute;right:10px;color:var(--mute)}
-.ms summary.on{border-color:var(--accent);background:var(--accent-soft);font-weight:500}
-.mspop{position:absolute;z-index:30;top:calc(100% + 4px);left:0;background:var(--panel);border:1px solid var(--accent);border-radius:8px;padding:8px;width:max-content;min-width:240px;max-width:min(420px,90vw);box-shadow:0 8px 28px rgb(0 0 0 / .18)}
-.mspop input{width:100%;min-height:36px}
-.msbar{display:flex;gap:6px;margin:6px 0} .msbar button{min-height:32px;font-size:12.5px;padding:0 10px}
+.ms summary::after{content:"";position:absolute;right:13px;top:50%;width:7px;height:7px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:translateY(-70%) rotate(45deg)}
+.ms summary.on{border-color:var(--brand);background:var(--brand-soft);font-weight:700}
+.mspop{position:absolute;z-index:30;top:calc(100% + 6px);left:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;width:max-content;min-width:260px;max-width:min(420px,90vw);box-shadow:0 12px 32px rgb(0 0 0 / .18);font-weight:400}
+.mspop input{min-height:40px}
+.msbar{display:flex;gap:6px;margin:8px 0} .msbar button{min-height:34px;font-size:13px;padding:0 10px}
 .mslist{max-height:300px;overflow:auto;display:flex;flex-direction:column}
-.mslist label{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink);padding:5px 4px;cursor:pointer}
-.mslist input{width:17px;height:17px;flex:none}
-/* tabla */
-.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
-table{border-collapse:collapse;width:100%;font-size:14px}
-th{font-size:12px;font-weight:600;color:var(--mute);text-align:left;padding:10px 10px;border-bottom:1px solid var(--line);background:var(--soft);white-space:nowrap;position:sticky;top:0}
-td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
-tr.seg td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.mslist label{display:flex;gap:10px;align-items:center;font-size:15px;color:var(--ink);padding:7px 4px;cursor:pointer;border-radius:6px}
+.mslist label:hover{background:var(--soft)}
+.mslist input{width:18px;height:18px;flex:none;accent-color:var(--brand)}
+button.borrar{border-color:var(--bad);color:var(--bad);background:var(--bad-soft)}
+@media (max-width:720px){button.borrar{flex-basis:100%}}
+.masivo{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:14px}
+/* tablas */
+.tbl{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow-x:auto;box-shadow:var(--sh)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{font-size:12px;font-weight:700;color:var(--mute);text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);white-space:nowrap;text-transform:uppercase;letter-spacing:.05em;background:var(--soft)}
+td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
 td.n,th.n{text-align:right}
-.abrir{border:0;background:none;padding:0;min-height:0;font:inherit;color:var(--ink);text-align:left;display:flex;gap:6px;align-items:flex-start;cursor:pointer}
-.abrir .fl{color:var(--mute);width:12px;flex:none}
-tr.det td{background:var(--bg);padding:12px 14px 18px 34px}
-.det-grid{display:flex;flex-direction:column;gap:14px}
-.det h3{font-size:13px;font-weight:600;margin:0 0 6px;color:var(--mute);letter-spacing:.03em;text-transform:uppercase}
-.det table{font-size:13px} .det td,.det th{padding:6px 8px}
-.pill{display:inline-block;font:600 11.5px/1.3 var(--f-body);padding:2px 8px;border-radius:999px;white-space:nowrap}
-.p-ok{background:var(--ok-soft);color:var(--ok)} .p-warn{background:var(--warn-soft);color:var(--warn)} .p-bad{background:var(--bad-soft);color:var(--bad)} .p-info{background:var(--accent-soft);color:var(--accent)}
-.estado{font-size:13px;color:var(--mute)}
-.vacio{border:1.5px dashed var(--line);border-radius:8px;padding:28px 18px;text-align:center;color:var(--mute);display:flex;flex-direction:column;gap:8px;align-items:center}
-/* informes */
-.inf-lista{display:flex;flex-wrap:wrap;gap:6px}
-.inf-lista button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.inf{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px 18px;display:flex;flex-direction:column;gap:14px}
-.inf-nv{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:12px}
-.inf-nv ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
-.inf-nv li{display:grid;grid-template-columns:auto auto 1fr;gap:8px;align-items:baseline}
-@media (max-width:640px){.inf-nv li{grid-template-columns:auto 1fr}.inf-nv li .t{grid-column:1/-1}}
-/* informe por NV */
-.intro{font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:2px 16px}
-.intro b{color:var(--ink);font-weight:500}
-.sinc{font-size:13px;color:var(--mute);font-style:italic}
-mark{background:var(--warn-soft);color:inherit;padding:0 1px;border-radius:2px}
+tr.fila-nv{cursor:pointer} tr.fila-nv:hover td{background:color-mix(in srgb,var(--brand-soft) 55%,transparent)}
+tr.seg td.c-star{box-shadow:inset 3px 0 0 var(--star)}
+.c-star{width:52px;padding-left:8px;padding-right:0}
+.nvlink{font:600 15px var(--f-mono);color:var(--brand);text-decoration:none;white-space:nowrap}
+.nvlink .emp{display:block;font:700 11px var(--f-body);text-transform:uppercase;letter-spacing:.07em;color:var(--mute)}
+.c-fe{white-space:nowrap;color:var(--mute)}
+.c-cli{font-weight:700;min-width:180px;max-width:260px}
+.c-eq{min-width:220px;max-width:360px}
+.c-eq .desc{display:block;font-size:14.5px}
+.sub{display:block;color:var(--mute);font-size:12.5px;margin-top:3px}
+.c-ven{white-space:nowrap;color:var(--mute)}
+.star{border:0;background:none;padding:0;min-height:40px;width:40px;color:var(--mute)}
+.star:hover{color:var(--star)}
+.star svg{width:23px;height:23px;stroke-width:1.7}
+.star[aria-pressed="true"]{color:var(--star)} .star[aria-pressed="true"] svg{fill:var(--star)}
+.star.big{width:auto;padding:8px 16px;border:1px solid var(--line);border-radius:10px;color:var(--ink)}
+.star.big svg{color:var(--mute)}
+.star.big[aria-pressed="true"]{background:var(--amber-soft);border-color:var(--star)}
+.star.big[aria-pressed="true"] svg{color:var(--star)}
+.mas{display:flex;justify-content:center;padding-top:4px}
+.pill{display:inline-flex;align-items:center;gap:6px;font:700 13px/1.2 var(--f-body);padding:4px 10px 4px 9px;border-radius:99px;white-space:nowrap;background:var(--soft);color:var(--mute)}
+.pill i{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.p-ok{background:var(--ok-soft);color:var(--ok)} .p-warn{background:var(--warn-soft);color:var(--warn)} .p-bad{background:var(--bad-soft);color:var(--bad)} .p-info{background:var(--info-soft);color:var(--info)} .p-amber{background:var(--amber-soft);color:var(--amber)}
+.vin{font-size:13.5px;white-space:nowrap} .vin.ok{color:var(--ok)} .vin.pos{color:var(--warn)}
+.tag{font:700 10.5px var(--f-body);text-transform:uppercase;letter-spacing:.06em;color:var(--brand);background:var(--brand-soft);padding:2px 7px;border-radius:6px;margin-left:6px;vertical-align:2px}
+.vacio{border:1.5px dashed var(--line);border-radius:var(--r);padding:32px 18px;text-align:center;color:var(--mute);display:flex;flex-direction:column;gap:10px;align-items:center}
+.vacio b{color:var(--ink);font-size:17px}
+.loading{max-width:420px;margin:14vh auto;text-align:center;display:flex;flex-direction:column;gap:14px;color:var(--mute)}
+.pbar{height:6px;background:var(--line);border-radius:99px;overflow:hidden}
+.pbar i{display:block;height:100%;width:3%;background:var(--brand);border-radius:99px;transition:width .2s}
+/* ayuda ⓘ */
+.info{position:relative;display:inline-block;vertical-align:middle}
+.info summary{list-style:none;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--mute);color:var(--mute);font:italic 700 12px/19px Georgia,serif;text-align:center;cursor:pointer}
+.info summary::-webkit-details-marker{display:none}
+.info[open] summary{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.info > div{position:absolute;z-index:25;top:30px;left:-12px;width:min(340px,82vw);background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:10px;font-size:14px;font-weight:400;line-height:1.5;text-transform:none;letter-spacing:0;box-shadow:0 10px 28px rgb(0 0 0 / .25)}
 /* pantalla de una NV */
-tr.fila-nv{cursor:pointer} tr.fila-nv:hover td{background:var(--accent-soft)}
-a.nvlink{color:var(--accent);font-weight:600;text-decoration:none} a.nvlink:hover{text-decoration:underline}
-.nvcab{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
-.nvcab h2{font-size:22px}
-.cifras{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
-.cifra{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
-.cifra b{font:600 20px var(--f-mono);font-variant-numeric:tabular-nums} .cifra span{font-size:12.5px;color:var(--mute)}
-.bloque{display:flex;flex-direction:column;gap:8px}
-.bloque h3{font-size:15px;font-weight:600;margin:0}
+.back{align-self:flex-start;padding-left:10px}
+.nvcab{display:flex;flex-direction:column;gap:18px}
+.nvcab-h{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.eyebrow{font-size:12.5px;color:var(--mute);font-weight:700;text-transform:uppercase;letter-spacing:.07em}
+.nv-num{font:600 32px/1.1 var(--f-mono);letter-spacing:-.02em;margin:4px 0}
+.nv-cli{font-size:18px;font-weight:700}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px 20px;margin:0;padding-top:16px;border-top:1px solid var(--line)}
+.meta dt{font-size:13px;color:var(--mute)} .meta dd{margin:0;font-weight:700}
+.acts{display:flex;gap:10px;flex-wrap:wrap}
+.pasos{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.paso-h{display:flex;flex-direction:column}
+.paso-h span{font-weight:700;font-size:15px} .paso-h b{font-weight:400;color:var(--mute);font-size:13.5px}
+.barra-p{height:8px;background:var(--soft);border-radius:99px;margin-top:8px;overflow:hidden}
+.barra-p i{display:block;height:100%;background:var(--brand);border-radius:99px;min-width:0}
+.barra-p i.full{background:var(--ok)}
+.cifras{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.bloque{display:flex;flex-direction:column;gap:10px}
+.res-ren{display:flex;gap:8px;flex-wrap:wrap}
+.bloque-h{display:flex;align-items:center;gap:10px}
+.bloque-h h3 small{font:500 14px var(--f-mono);color:var(--mute);margin-left:4px}
+/* informes */
+.girando svg{animation:gira 1.1s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}
+.inf-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:thin}
+.chips button{flex:none;min-height:38px;border-radius:99px;font:500 14px var(--f-mono);padding:6px 14px}
+.chips button[aria-pressed="true"]{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+.inf{display:flex;flex-direction:column;gap:18px}
+.inf-nv{border-top:1px solid var(--line);padding-top:16px;display:flex;flex-direction:column;gap:8px}
+.inf-nv h3 a{color:var(--ink);text-decoration:none} .inf-nv h3 a:hover{color:var(--brand)}
+.inf-nv ul{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:10px}
+.inf-nv li{display:grid;grid-template-columns:auto auto 1fr;gap:10px;align-items:baseline}
+.inf-nv li > .pill,.inf-nv li > .tag{justify-self:start}
+.intro{font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 18px}
+.intro b{color:var(--ink)}
+.sinc{font-size:14px;color:var(--mute)}
+mark{background:var(--amber-soft);color:inherit;padding:0 2px;border-radius:3px;box-shadow:inset 0 -2px 0 var(--star)}
 /* configuración */
-.cfg{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px 18px;display:flex;flex-direction:column;gap:12px;max-width:760px}
-.cfg label.campo{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
-.cfg textarea{min-height:64px}
-.cfg input[type=time]{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 10px;min-height:40px;width:140px}
-.dias{display:flex;flex-wrap:wrap;gap:6px}
-.dias label{display:flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:14px;cursor:pointer}
-.dias label:has(input:checked){background:var(--accent-soft);border-color:var(--accent)}
+.cfg{max-width:720px;display:flex;flex-direction:column;gap:16px}
+.campo{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--mute);font-weight:700}
+.campo input[type=time]{width:150px}
+.dias{display:flex;flex-wrap:wrap;gap:8px}
+.dias label{display:flex;align-items:center;justify-content:center;min-width:56px;min-height:42px;border:1px solid var(--line);border-radius:10px;font-weight:700;cursor:pointer;color:var(--mute)}
+.dias input{position:absolute;opacity:0;pointer-events:none}
+.dias label:has(input:checked){background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.dias label:has(input:focus-visible){outline:3px solid color-mix(in srgb,var(--brand) 55%,transparent)}
+.sw{display:flex;gap:14px;align-items:center;cursor:pointer;font-size:15.5px}
+.tg{appearance:none;-webkit-appearance:none;width:46px;height:28px;border-radius:99px;background:var(--line);position:relative;flex:none;cursor:pointer;margin:0;transition:background .15s}
+.tg::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgb(0 0 0 / .25);transition:transform .15s}
+.tg:checked{background:var(--brand)} .tg:checked::after{transform:translateX(18px)}
+.dest{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.dest li{display:flex;align-items:center;gap:12px;padding:10px 12px;border-top:1px solid var(--line)}
+.dest li:first-child{border-top:0}
+.dest li.editando{background:var(--brand-soft)}
+.dest li.editando input{flex:1}
+.d-ini{width:34px;height:34px;border-radius:50%;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;font-weight:700;flex:none}
+.d-mail{flex:1;overflow-wrap:anywhere;font-weight:700}
+.d-acc{display:flex;gap:6px;flex:none}
+.d-acc button{min-height:38px;padding:6px 10px;font-size:14px}
+.d-acc button svg.i{width:17px;height:17px}
+button.d-del{color:var(--bad)} button.d-del:hover{border-color:var(--bad)}
+.d-add{display:flex;gap:8px}
+.d-add input{flex:1}
+input[type=email]{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:46px;width:100%}
+input[type=email]:focus{border-color:var(--brand)}
+@media (max-width:720px){.dest li{flex-wrap:wrap}.dest li .d-acc{width:100%;justify-content:flex-end}.d-acc button{flex:1}}
+.err{color:var(--bad);font-size:14px}
+.ok-t{color:var(--ok);font-size:14px}
 /* chat */
-.chat{display:flex;flex-direction:column;gap:12px;max-width:900px}
-.msgs{display:flex;flex-direction:column;gap:10px;min-height:200px}
-.msg{padding:10px 12px;border-radius:8px;max-width:92%;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
-.msg.u{align-self:flex-end;background:var(--accent-soft)}
-.msg.a{align-self:flex-start;background:var(--panel);border:1px solid var(--line)}
-.msg.t{align-self:flex-start;font:12px var(--f-mono);color:var(--mute);padding:2px 4px}
-.chat textarea{width:100%;min-height:80px;resize:vertical}
-.sug{display:flex;flex-wrap:wrap;gap:6px} .sug button{font-size:13px;min-height:34px}
-@media (prefers-reduced-motion:no-preference){button,nav a{transition:background .12s,border-color .12s}}
+.chat{max-width:880px;display:flex;flex-direction:column;gap:16px}
+.msgs{display:flex;flex-direction:column;gap:12px}
+.msg{padding:12px 16px;border-radius:18px;max-width:88%;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+.msg.u{align-self:flex-end;background:var(--brand);color:var(--brand-ink);border-bottom-right-radius:6px}
+.msg.a{align-self:flex-start;background:var(--panel);border:1px solid var(--line);border-bottom-left-radius:6px;box-shadow:var(--sh)}
+.msg.t{align-self:flex-start;font-size:13px;color:var(--mute);padding:0 6px}
+.msgs > button[data-voz]{align-self:flex-start;min-height:36px;font-size:14px;padding:4px 12px}
+.sug{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}
+.sug button{justify-content:flex-start;text-align:left;font-weight:400;min-height:58px;border-radius:12px;line-height:1.4}
+.composer{display:flex;flex-direction:column;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:10px;box-shadow:var(--sh)}
+.composer:focus-within{border-color:var(--brand)}
+.composer textarea{border:0;min-height:64px;resize:vertical;padding:6px 8px;outline:none}
+.composer .row{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.composer .row .estado{margin-right:auto;font-size:14px;color:var(--mute)}
+.pensando::after{content:"";display:inline-block;width:1.2em;text-align:left;animation:pts 1.2s steps(4) infinite}
+@keyframes pts{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+/* aviso flotante */
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px 8px 18px;border-radius:12px;display:flex;gap:12px;align-items:center;z-index:60;box-shadow:0 10px 30px rgb(0 0 0 / .25);transition:opacity .2s,transform .2s;max-width:calc(100vw - 32px);font-size:15px}
+#toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#toast button{background:none;border:0;color:var(--star);min-height:38px;padding:4px 10px}
+/* celular */
+@media (max-width:720px){
+  header{position:static;backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--panel)}
+  .hd{min-height:60px}
+  .logo{width:34px;height:34px}
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:30;margin:0;border-radius:0;background:color-mix(in srgb,var(--panel) 94%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+  nav a{flex-direction:column;gap:2px;font-size:12px;padding:6px 2px;border-radius:10px}
+  nav a svg.i{width:23px;height:23px}
+  nav a[aria-current="page"]{box-shadow:none;background:var(--brand-soft)}
+  main{padding-block:18px calc(100px + env(safe-area-inset-bottom,0px))}
+  .stack{gap:16px}
+  .card{padding:16px}
+  h2{font-size:18px}
+  .kpis{grid-template-columns:1fr 1fr;gap:10px}
+  .kpi{padding:12px 14px 12px 18px} .kpi b{font-size:24px} .kpi span{font-size:13px}
+  .only-m{display:inline-flex!important}
+  .toolbar .search{flex-basis:100%}
+  .toolbar .segm{flex:1} .segm button{flex:1}
+  .filtros{display:none;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r)}
+  .filtros.open{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .ms summary{min-width:0;max-width:none}
+  .mspop{position:fixed;left:12px;right:12px;top:auto;bottom:calc(84px + env(safe-area-inset-bottom,0px));width:auto;max-width:none;min-width:0;max-height:62vh;display:flex;flex-direction:column}
+  .mslist{max-height:none;flex:1}
+  /* lista de NV como tarjetas */
+  .tbl:has(table.lista),.tbl:has(table.rt){border:0;background:none;box-shadow:none;overflow:visible;border-radius:0}
+  table.lista thead,table.rt thead{display:none}
+  table.lista,table.lista tbody,table.rt,table.rt tbody{display:block}
+  table.lista tr{display:grid;grid-template-columns:1fr auto auto;grid-template-areas:"nv fe star" "cli cli cli" "eq eq eq" "ent fac fac";gap:4px 10px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 8px 14px 16px;margin-bottom:10px;box-shadow:var(--sh)}
+  table.lista tr.seg{border-left:4px solid var(--star);padding-left:13px}
+  table.lista td{display:block;padding:0;border:0!important;box-shadow:none!important;min-width:0;max-width:none}
+  .c-star{grid-area:star;width:auto;margin-top:-6px}.c-nv{grid-area:nv}.c-fe{grid-area:fe;font-size:13.5px;padding-top:14px!important}.c-cli{grid-area:cli;font-size:16px;padding-right:8px!important}.c-eq{grid-area:eq;padding-right:8px!important}.c-ven{display:none!important}.c-ent{grid-area:ent;padding-top:6px!important}.c-fac{grid-area:fac;justify-self:end;padding:6px 8px 0 0!important}
+  tr.fila-nv:hover td{background:none}
+  table.rt tr{display:block;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:8px}
+  table.rt td{display:flex;justify-content:space-between;gap:14px;border:0;padding:4px 0;text-align:right}
+  table.rt td::before{content:attr(data-l);color:var(--mute);font-size:13.5px;text-align:left;flex:none;font-family:var(--f-body)}
+  table.rt td.first{display:block;text-align:left;font-weight:700;padding-bottom:6px}
+  table.rt td.first::before{display:none}
+  table.rt td.vacia{display:none}
+  .pasos{grid-template-columns:1fr 1fr}
+  .nv-num{font-size:27px} .nv-cli{font-size:16.5px}
+  .nvcab-h .star.big{width:100%}
+  .inf-nv li{grid-template-columns:auto 1fr}.inf-nv li .t{grid-column:1/-1}
+  #toast{bottom:calc(88px + env(safe-area-inset-bottom,0px))}
+  .msg{max-width:94%}
+}
+@media (prefers-reduced-motion:no-preference){button,nav a,.barra-p i{transition:background .12s,border-color .12s,color .12s,width .4s}}
+/* ---- estilo Odoo ---- */
+.ea{border-left:4px solid var(--line)!important} .ea-g-ok{border-left-color:#28a745!important} .ea-g-warn{border-left-color:#e0a800!important} .ea-g-bad{border-left-color:#dc3545!important}
+.ea ul{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ea li{display:flex;gap:10px;align-items:flex-start;font-size:14px}
+.ea li i{width:10px;height:10px;border-radius:50%;margin-top:5px;flex:none}
+.ea li b{font-weight:500} .ea li span{display:block;color:var(--mute);font-size:13px}
+.ea-ok i{background:#28a745} .ea-warn i{background:#e0a800} .ea-bad i{background:#dc3545} .ea-neu i{background:none;border:2px solid var(--mute)}
+.atras{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);color:#fff;min-height:32px;padding:4px 12px 4px 8px;gap:4px;flex:none}
+.atras:hover{background:rgba(255,255,255,.24);border-color:rgba(255,255,255,.5)}
+.atras svg.i{width:18px;height:18px}
+@media (max-width:720px){.atras span{display:none}.atras{padding:4px 6px;min-width:36px}}
+body{font-size:14px}
+a{color:var(--link)}
+header{background:var(--nav)!important;border:0!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.hd{min-height:46px}
+.brand,.brand b{color:#fff} .brand b{font-size:15px;font-weight:500} .brand small{color:var(--nav-ink);font-size:11.5px}
+.logo{background:rgba(255,255,255,.16);color:#fff;width:30px;height:30px;border-radius:4px}
+nav{background:none;padding:0;gap:0;border-radius:0}
+nav a{color:var(--nav-ink);font-weight:400;border-radius:0;padding:13px 14px;font-size:14px}
+nav a:hover{color:#fff;background:rgba(0,0,0,.08)}
+nav a[aria-current="page"]{background:rgba(0,0,0,.2);color:#fff;box-shadow:none}
+main{padding-top:0}
+.cp,.inf-top,.stack > h2:first-child,.chat > .card-h{background:var(--panel);border-bottom:1px solid var(--line);margin:0 -16px 4px;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:18px;font-weight:400}
+.inf-top h2,.chat > .card-h h2{font-size:18px;font-weight:400}
+.bc{font-size:18px;color:var(--ink)} .bc span{color:var(--mute);margin:0 6px}
+.bc-link{border:0;background:none;padding:0;min-height:0;font:inherit;color:var(--link);cursor:pointer}
+.bc-link:hover{text-decoration:underline}
+.cp .cuenta{font-size:13.5px;color:var(--mute)}
+.card,.tbl,.kpi,.vacio,.bienvenida{border-radius:4px;box-shadow:none}
+button{border-radius:4px;font-weight:500;min-height:34px;padding:6px 12px;font-size:14px}
+button.prim{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+input[type=search],input[type=email],input[type=time],textarea{border-radius:4px;min-height:36px}
+.ms summary{border-radius:4px;min-height:36px;font-size:14px}
+.kpis{gap:8px} .kpi{padding:10px 14px;flex-direction:row;align-items:center;gap:10px}
+.kpi::before{display:none} .kpi b{font:500 22px var(--f-body);color:var(--brand)} .kpi span{font-size:13px}
+.kpi.k-amber b{color:var(--amber)} .kpi.k-bad b{color:var(--bad)} .kpi.k-info b{color:var(--info)}
+h2{font-weight:500} h3{font-weight:500}
+th{background:var(--panel);text-transform:none;letter-spacing:0;font-size:13.5px;color:var(--ink);font-weight:700;padding:9px 10px}
+td{padding:7px 10px;font-size:13.5px}
+td.num,td.nw{white-space:nowrap}
+tr.fila-nv:hover td{background:var(--soft)}
+.c-cli{font-weight:400}
+.nvlink{font:500 14px var(--f-body);color:var(--link)} .nvlink .emp{font:400 11px var(--f-body);text-transform:none;letter-spacing:0}
+.pill{font:500 12px/1.3 var(--f-body);padding:3px 9px} .pill i{display:none}
+.tag{font-weight:500}
+.segm{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:0}
+.segm button{border-radius:0;min-height:34px;box-shadow:none}
+.segm button[aria-pressed="true"]{background:var(--brand);color:var(--brand-ink);box-shadow:none}
+.segm b{background:rgba(255,255,255,.25);color:inherit}
+.hoy{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--link)}
+.hoy h2 svg{color:var(--link)} .hoy-nv{color:var(--link)}
+tr.seg td.c-star{box-shadow:none}
+.nv-num{font:500 26px var(--f-body)} .eyebrow{text-transform:none;letter-spacing:0;font-weight:400;font-size:13px}
+.sbar{display:flex;margin-left:auto}
+.sbar span{padding:6px 14px;background:var(--panel);border:1px solid var(--line);font-size:13px;color:var(--mute);margin-left:-1px;white-space:nowrap}
+.sbar span:first-child{border-radius:4px 0 0 4px;margin-left:0} .sbar span:last-child{border-radius:0 4px 4px 0}
+.sbar span.hecho{color:var(--ink)}
+.sbar span.on{background:var(--brand);color:var(--brand-ink);border-color:var(--brand);font-weight:500}
+.chips button{border-radius:4px;font:500 13.5px var(--f-body)}
+.msg{border-radius:8px} .msg.u{border-bottom-right-radius:2px} .msg.a{border-bottom-left-radius:2px}
+.composer{border-radius:6px}
+.dias label{border-radius:4px;min-height:36px}
+.dest{border-radius:4px}
+@media (max-width:720px){
+  nav{background:var(--panel);border-top:1px solid var(--line)}
+  nav a{color:var(--mute);padding:6px 2px;font-size:11.5px}
+  nav a:hover{background:none;color:var(--ink)}
+  nav a[aria-current="page"]{background:var(--brand-soft);color:var(--brand);border-radius:6px}
+  .sbar{margin:4px 0 0;width:100%}
+  .sbar span{flex:1;text-align:center;padding:6px 2px;font-size:12px;white-space:normal;line-height:1.25;display:flex;align-items:center;justify-content:center}
+  td.num,td.nw{white-space:normal}
+}
 </style>
 
-<header><div class="wrap">
-  <h1>Seguimiento de NV</h1>
-  <span class="datos" id="datos">cargando datos del sistema…</span>
-  <button type="button" id="atras" title="Volver a la pantalla anterior" hidden>← Atrás</button>
-  <nav aria-label="Secciones"><a href="#monitoreo" id="n-monitoreo">Monitoreo</a><a href="#informes" id="n-informes">Informes</a><a href="#chat" id="n-chat">Chat</a><a href="#config" id="n-config">Configuración</a></nav>
+<header><div class="wrap hd">
+  <button type="button" id="atras" class="atras" hidden title="Volver a la pantalla anterior"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span>Atrás</span></button>
+  <a class="brand" href="#monitoreo"><span class="logo"><svg class="i" viewBox="0 0 24 24"><path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4.5-5"/></svg></span><span><b>Seguimiento de NV</b><small id="datos">Cargando…</small></span></a>
+  <nav aria-label="Secciones">
+    <a href="#monitoreo" id="n-monitoreo"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span>Monitoreo</span></a>
+    <a href="#informes" id="n-informes"><svg class="i" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg><span>Informes</span></a>
+    <a href="#chat" id="n-chat"><svg class="i" viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-9l-5 4V6a1 1 0 0 1 1-1z"/></svg><span>Chat</span></a>
+    <a href="#config" id="n-config"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>Ajustes</span></a>
+  </nav>
 </div></header>
-<main class="wrap" id="app"><div class="vacio">Cargando las NV, compras y fórmulas de ITT y Taval…</div></main>
+<main class="wrap" id="app"><div class="loading"><div class="pbar"><i id="pb"></i></div><span>Cargando datos de ITT y Taval…</span></div></main>
 
 <script>
 (async function () {
   const $ = s => document.querySelector(s), app = $("#app");
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const norm = s => String(s ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const norm = s => String(s ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   const F = f => { const p = String(f || "").split("-"); return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : (f || ""); };
   const N = (v, d = 2) => { const x = Number(v); if (!isFinite(x)) return v ?? ""; const [e, f] = Math.abs(x).toFixed(d).split("."); return (x < 0 ? "-" : "") + e.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + (d ? "," + f : ""); };
   const Ng = v => N(v).replace(/,00$/, "");
   const nv0 = v => String(parseInt(v, 10) || 0);
+  // presentación: nombres en formato normal (no todo en mayúsculas), vendedor sin el número del final, empresa legible
+  const SIGLAS = new Set(["SA", "SRL", "SAU", "SAS", "SAIC", "SACIFIA", "UTE", "YPF", "TGS", "TGN", "SACDE", "ITT", "PAE", "SL", "CGC", "II", "III", "IV", "GNL", "SH", "ENARSA", "YPFB"]);
+  const MENOR = new Set(["de", "del", "la", "las", "los", "y", "e", "en", "el"]);
+  const tc = s => { s = String(s ?? ""); if (!s || s.startsWith("(")) return s; let i = 0; return s.toLowerCase().replace(/[^\s,()/]+/g, w => { const U = w.toUpperCase(), primero = i++ === 0; if (SIGLAS.has(U) || w.includes(".") || !/[aeiouáéíóúü]/.test(w)) return U; if (!primero && MENOR.has(w)) return w; return w[0].toUpperCase() + w.slice(1); }); };
+  const vend = s => String(s ?? "").replace(/\s+\d+(?:[.,]\d+)?$/, "");
+  const EMPN = e => e === "TAVAL" ? "Taval" : e;
+  const SVG = {
+    star: '<svg class="i" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.8.85-4.2 4.1 1 5.8L12 16.9l-5.2 2.75 1-5.8-4.2-4.1 5.8-.85z"/></svg>',
+    search: '<svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>',
+    mic: '<svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>',
+    play: '<svg class="i" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>',
+    back: '<svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+    alert: '<svg class="i" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.2v.1"/></svg>',
+    filter: '<svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>',
+    chat: '<svg class="i" viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-9l-5 4V6a1 1 0 0 1 1-1z"/></svg>',
+    xls: '<svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/></svg>',
+    copy: '<svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h9"/></svg>',
+    refresh: '<svg class="i" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/></svg>',
+    edit: '<svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
+    trash: '<svg class="i" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/></svg>',
+    send: '<svg class="i" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg>',
+  };
+  const pill = (t, c) => `<span class="pill ${c}"><i aria-hidden="true"></i>${esc(t)}</span>`;
+  const ENT_C = { "Entregada": "p-ok", "Entrega parcial": "p-warn", "Pendiente": "p-info", "Sin cantidad": "p-bad" };
+  const info = t => `<details class="info"><summary aria-label="Más información">i</summary><div>${t}</div></details>`;
   const CONFIG0 = { nvs: [], dejar_completadas: false, envio: { activo: false, mails: [], dias: [1, 2, 3, 4, 5], hora: "08:30" } };
-  const S = { cfg: JSON.parse(JSON.stringify(CONFIG0)), D: null, nvs: [], seguidas: new Set(), f: { q: "", soloSeg: false, emp: [], ven: [], cli: [], ent: [] }, abiertas: new Set(), db: null, informes: [], infSel: null, turnos: [], sample: null };
+  const S = { cfg: JSON.parse(JSON.stringify(CONFIG0)), D: null, nvs: [], seguidas: new Set(), f: { q: "", soloSeg: false, emp: [], ven: [], cli: [], ent: [] }, abiertas: new Set(), db: null, informes: [], infSel: null, turnos: [], sample: null, lim: 50, fOpen: false, fi: { emp: [], ven: [], cli: [], cam: [] } };
 
-  // ---------------------------------------------------------------- datos (erp.json, lo arma herramientas/erp/seguimiento.py)
-  try { S.D = await (await fetch("erp.json")).json(); }
-  catch (e) { app.innerHTML = `<div class="vacio"><b>No se pudieron cargar los datos del sistema.</b><span>Recargá la página. Si sigue, avisale a Claude.</span></div>`; return; }
+  // ---------------------------------------------------------------- datos (erp.json, lo arma herramientas/erp/seguimiento.py) con barra de progreso
+  const pb = p => { const b = $("#pb"); if (b) b.style.width = Math.max(3, Math.min(97, Math.round(p * 100))) + "%"; };
+  async function cargar() {
+    const r = await fetch("erp.json"); if (!r.ok) throw new Error(r.status);
+    const tot = +r.headers.get("content-length") || 0;
+    if (!r.body || !tot) return r.json();
+    const rd = r.body.getReader(), partes = []; let got = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; partes.push(value); got += value.length; pb(got / tot); }
+    pb(1); return JSON.parse(await new Blob(partes).text());
+  }
+  try { S.D = await cargar(); }
+  catch (e) { app.innerHTML = `<div class="vacio"><b>No se pudieron cargar los datos.</b><button class="prim" type="button" onclick="location.reload()">Reintentar</button></div>`; return; }
   const tabla = (emp, k) => {
     const t = S.D.emp[emp]?.[k]; if (!t) return [];
     if (t.rows) return t.rows;
@@ -146,7 +418,7 @@ a.nvlink{color:var(--accent);font-weight:600;text-decoration:none} a.nvlink:hove
     return t.rows;
   };
   const EMPS = Object.keys(S.D.emp);
-  $("#datos").textContent = "Datos del sistema al " + S.D.leido;
+  $("#datos").textContent = "Datos al " + S.D.leido;
 
   // NV agrupadas (empresa + número)
   const idxNV = new Map();
@@ -165,10 +437,12 @@ a.nvlink{color:var(--accent);font-weight:600;text-decoration:none} a.nvlink:hove
   }
   for (const n of S.nvs) {
     const c = n.ren.reduce((a, r) => a + (+r.Cantidad || 0), 0), e = n.ren.reduce((a, r) => a + Math.min(+r.Entregado || 0, +r.Cantidad || 0), 0);
+    n.cant = c; n.entr = e;
     n.entrega = !c ? "Sin cantidad" : e >= c ? "Entregada" : e > 0 ? "Entrega parcial" : "Pendiente";
     n.facturada = n.ren.some(r => r._fac.length);
     n.formulas = n.ren.filter(r => r._f).length;
     const r0 = n.ren.find(r => r.Descripcion) || n.ren[0] || {}; n.desc = r0.Descripcion || ""; n.codigo = r0.Codigo || ""; n.masCod = new Set(n.ren.map(r => r.Codigo).filter(Boolean)).size - (n.codigo ? 1 : 0);
+    n.cli = tc(n.cliente); n.ven = vend(n.vendedor);
   }
   S.nvs.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || +b.nv - +a.nv);
 
@@ -210,15 +484,53 @@ a.nvlink{color:var(--accent);font-weight:600;text-decoration:none} a.nvlink:hove
     const out = { sc, oc, comp: comp.size, ops: [...ops], productos: productos.size, recep };
     cacheV.set(n.clave, out); return out;
   }
+  // estado de materiales y avance de una NV (lo usan la pantalla de la NV, el resumen y la voz)
+  const ORDEN_EST = ["Sin compra vinculada", "Con SC, sin OC", "OC parcial", "Recibido parcial", "Con OC", "Recibido"];
+  function estadoMaterial(nec, sc, oc, rec) {
+    if (rec > 0 && rec + 1e-9 >= nec) return ["Recibido", "p-ok"];
+    if (rec > 0) return ["Recibido parcial", "p-warn"];
+    if (oc > 0) return [oc + 1e-9 >= nec ? "Con OC" : "OC parcial", "p-info"];
+    if (sc > 0) return ["Con SC, sin OC", "p-warn"];
+    return ["Sin compra vinculada", "p-bad"];
+  }
+  const cacheR = new Map();
+  function resumen(n) {
+    if (cacheR.has(n.clave)) return cacheR.get(n.clave);
+    const V = vinculos(n);
+    const qProd = {}; n.ren.forEach(r => { const k = r.Codigo.toUpperCase(); qProd[k] = (qProd[k] || 0) + (+r.Cantidad || 0); });
+    const mat = new Map();
+    for (const r of tabla(n.emp, "fl")) {
+      const k = r.Producto.toUpperCase(); if (!(k in qProd) || r.Tipo_SE_MP !== "MP") continue;
+      const c = r.Componente.toUpperCase(), x = mat.get(c) || mat.set(c, { cod: r.Componente, desc: r.Desc_componente, un: r.Unidad, nec: 0, proc: new Set() }).get(c);
+      x.nec += (+r.Cant_por_unidad || 0) * (qProd[k] || 0); if (r.Proceso) x.proc.add(r.Proceso);
+    }
+    const sum = (a, cod, f) => a.filter(x => x.r.Codigo.toUpperCase() === cod).reduce((t, x) => t + (+x.r[f] || 0), 0);
+    const mats = [...mat.values()].map(x => { const c = x.cod.toUpperCase(), sc = sum(V.sc, c, "Cant_pedida"), oc = sum(V.oc, c, "Cantidad"), rec = sum(V.oc, c, "Recibido");
+      return { ...x, sc, oc, rec, est: estadoMaterial(x.nec, sc, oc, rec) }; }).sort((a, b) => ORDEN_EST.indexOf(a.est[0]) - ORDEN_EST.indexOf(b.est[0]) || a.cod.localeCompare(b.cod));
+    const cuenta = mats.reduce((o, x) => (o[x.est[0]] = (o[x.est[0]] || 0) + 1, o), {});
+    const ocPend = V.oc.filter(x => (+x.r.Cantidad || 0) > (+x.r.Recibido || 0) && x.r.Final !== "1").length;
+    const compN = mats.filter(x => ["Con OC", "Recibido", "Recibido parcial"].includes(x.est[0])).length, recN = cuenta["Recibido"] || 0;
+    const fac = n.ren.filter(r => r._fac.length).length;
+    const out = { V, mats, cuenta, ocPend, sinCompra: cuenta["Sin compra vinculada"] || 0, compN, recN, fac };
+    cacheR.set(n.clave, out); return out;
+  }
 
-  // ---------------------------------------------------------------- base de la página (seguidas e informes)
+  // ---------------------------------------------------------------- capacidades de la página
   const usar = n => window.claude?.use ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
   [S.db, S.sample, S.dl, S.mcp, S.tts, S.dict] = await Promise.all([usar("db"), usar("sample"), usar("downloads"), usar("mcp"), usar("tts"), usar("dictation")]);
+  // ---------------------------------------------------------------- aviso flotante (con Deshacer)
+  let toastT = null;
+  function toast(msg, accion, fn) {
+    let el = $("#toast"); if (!el) { el = document.createElement("div"); el.id = "toast"; el.setAttribute("role", "status"); document.body.appendChild(el); }
+    el.innerHTML = `<span>${esc(msg)}</span>${accion ? `<button type="button">${esc(accion)}</button>` : ""}`;
+    if (accion) el.querySelector("button").onclick = () => { fn(); el.className = ""; };
+    el.className = "show"; clearTimeout(toastT); toastT = setTimeout(() => { el.className = ""; }, accion ? 7000 : 3500);
+  }
   // ---------------------------------------------------------------- voz: leer en voz alta (tts) y dictado (dictation)
-  S.leyendo = null;  // id del botón que está leyendo
+  S.leyendo = null;
   if (S.tts) S.tts.onState(({ state }) => {
     const activo = state === "speaking" || state === "starting" || state === "paused";
-    document.querySelectorAll("[data-voz]").forEach(b => { const yo = activo && b.dataset.voz === S.leyendo; b.textContent = yo ? "■ Detener lectura" : b.dataset.etq; b.setAttribute("aria-pressed", String(yo)); });
+    document.querySelectorAll("[data-voz]").forEach(b => { const yo = activo && b.dataset.voz === S.leyendo; b.innerHTML = yo ? "■ Detener" : SVG.play + esc(b.dataset.etq); b.setAttribute("aria-pressed", String(yo)); });
     if (!activo) S.leyendo = null;
   });
   const trozos = t => { const out = []; for (const par of String(t).split(/\n+/).map(x => x.trim()).filter(Boolean)) { let x = par; while (x.length > 1900) { const k = x.lastIndexOf(" ", 1900) > 0 ? x.lastIndexOf(" ", 1900) : 1900; out.push(x.slice(0, k)); x = x.slice(k).trim(); } if (x) out.push(x); } return out; };
@@ -228,21 +540,60 @@ a.nvlink{color:var(--accent);font-weight:600;text-decoration:none} a.nvlink:hove
     S.leyendo = id;
     S.tts.speak(trozos(texto).map(t => ({ text: t })), { language: "es" }).catch(() => {});
   }
-  const btnVoz = (id, etq = "▶ Escuchar") => S.tts ? `<button type="button" data-voz="${id}" data-etq="${etq}" aria-pressed="false">${etq}</button>` : "";
-  let guardadoT = null, estadoGuardado = "";
+  const btnVoz = (id, etq = "Escuchar") => S.tts ? `<button type="button" data-voz="${id}" data-etq="${esc(etq)}" aria-pressed="false">${SVG.play}${esc(etq)}</button>` : "";
+  const btnMic = (destino, cls = "") => S.dict ? `<button type="button" class="mic ${cls}" data-mic="${destino}" aria-pressed="false" aria-label="Dictar" title="Dictar">${SVG.mic}</button>` : "";
+  // ---------------------------------------------------------------- actualización manual: corre ya la tarea programada que lee el sistema y arma el informe
+  const MANUAL_LS = "seguimiento_manual_v1", MANUAL_MAX = 30 * 60e3;
+  const firmaInf = () => { const i = S.informes[0]; return i ? i.id + "|" + (i.leido || "") + "|" + JSON.stringify(i).length : ""; };
+  const hhmm = t => new Date(t).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
+  function guardarManual() { try { S.manual ? localStorage.setItem(MANUAL_LS, JSON.stringify(S.manual)) : localStorage.removeItem(MANUAL_LS); } catch (e) { /* sin almacenamiento */ } }
+  S.manual = null;
+  try { const m = JSON.parse(localStorage.getItem(MANUAL_LS) || "null"); if (m && Date.now() - m.t < MANUAL_MAX) S.manual = m; } catch (e) { /* sin almacenamiento */ }
+  // buzón de pedidos: desde una cuenta sin acceso a la tarea, los botones dejan un pedido que procesa el agente del creador
+  S.pedidos = [];
+  const BUZON = false; // apagado: sin la tarea de pedidos del creador, los botones solo funcionan desde su cuenta
+  const pendiente = tipo => S.pedidos.find(p => p.tipo === tipo && p.estado === "pendiente");
+  async function pedir(tipo, mails) {
+    if (!S.db) { toast("Para pedir, abrí la página desde claude.ai."); return false; }
+    const id = new Date().toISOString().replace(/[:.]/g, "-") + "-" + Math.random().toString(36).slice(2, 6);
+    try { await S.db.doc("pedidos/" + id).set({ tipo, mails: mails || [], pedido: new Date().toISOString(), estado: "pendiente", resultado: "" }); return true; }
+    catch (e) { toast("No se pudo dejar el pedido. Probá de nuevo."); return false; }
+  }
+  const btnAct = () => {
+    if (!S.mcp) {
+      if (!BUZON || !S.db) return "";
+      const p = pendiente("actualizar");
+      return p ? `<button type="button" id="actualizar" class="girando" disabled title="El agente lo procesa en su próxima revisión">${SVG.refresh}Pedida ${esc(hhmm(Date.parse(p.pedido)))} · esperando al agente</button>`
+        : `<button type="button" id="actualizar" class="prim" title="Le pide al agente que lea el sistema y arme un informe nuevo">${SVG.refresh}Buscar actualización</button>`;
+    }
+    if (S.manual && Date.now() - S.manual.t >= MANUAL_MAX) { S.manual = null; guardarManual(); }
+    return S.manual ? `<button type="button" id="actualizar" class="girando" disabled title="El informe nuevo aparece acá solo cuando termine">${SVG.refresh}Actualizando… (pedida ${esc(hhmm(S.manual.t))})</button>`
+      : `<button type="button" id="actualizar" class="prim" title="Lee ahora el sistema y arma un informe nuevo">${SVG.refresh}Buscar actualización</button>`;
+  };
+  setInterval(() => { const b = $("#actualizar"); if (b && S.manual && Date.now() - S.manual.t >= MANUAL_MAX) b.outerHTML = btnAct(); }, 60e3);
+  let guardadoT = null;
   if (S.db) {
-    try { const c = await S.db.doc("seguimiento/config").get(); if (c.exists) { const x = c.data(); S.cfg = { ...CONFIG0, ...x, envio: { ...CONFIG0.envio, ...(x.envio || {}) } }; S.seguidas = new Set(S.cfg.nvs || []); } } catch (e) { estadoGuardado = "No se pudo leer qué NV seguís: " + (e.message || e.code); }
+    try { const c = await S.db.doc("seguimiento/config").get(); if (c.exists) { const x = JSON.parse(JSON.stringify(c.data())); S.cfg = { ...CONFIG0, ...x, envio: { ...CONFIG0.envio, ...(x.envio || {}) } }; S.seguidas = new Set(S.cfg.nvs || []); } } catch (e) { setTimeout(() => toast("No se pudo leer qué NV seguís."), 500); }
     S.db.collection("informes").onSnapshot(sn => {
       S.informes = sn.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+      if (S.manual && firmaInf() !== S.manual.firma) { S.manual = null; guardarManual(); toast("Llegó el informe nuevo.", "Ver datos nuevos", () => location.reload()); }
+      if (vista() === "informes") render(); else if (vista() === "monitoreo") pintarResumen();
+    }, () => {});
+    S.db.collection("pedidos").onSnapshot(sn => {
+      const antes = new Map(S.pedidos.map(p => [p.id, p.estado]));
+      S.pedidos = sn.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(b.pedido).localeCompare(String(a.pedido)));
+      for (const p of S.pedidos) if (antes.get(p.id) === "pendiente" && p.estado !== "pendiente") toast(p.estado === "hecho" ? (p.tipo === "prueba" ? "✓ Salió el mail de prueba." : "✓ El agente terminó la actualización.") : "El agente no pudo hacer el pedido: " + (p.resultado || p.estado));
       if (vista() === "informes") render();
     }, () => {});
-  } else estadoGuardado = "Esta vista no puede guardar: abrí la página desde claude.ai para guardar qué NV seguís.";
+  }
   // ---------------------------------------------------------------- recordar cada pantalla (base de la página + copia en el navegador)
   const PREF = "seguimiento/vista", PREF_LS = "seguimiento_vista_v1";
   function aplicarPref(x) {
     if (!x) return;
+    x = JSON.parse(JSON.stringify(x));
     if (x.f) S.f = { ...S.f, ...x.f, emp: x.f.emp || [], ven: x.f.ven || [], cli: x.f.cli || [], ent: x.f.ent || [] };
     if (typeof x.qinf === "string") S.qinf = x.qinf;
+    if (x.fi) S.fi = { emp: x.fi.emp || [], ven: x.fi.ven || [], cli: x.fi.cli || [], cam: x.fi.cam || [] };
     if (Array.isArray(x.abiertas)) S.abiertas = new Set(x.abiertas);
     if (x.infSel) S.infSel = x.infSel;
     if (Array.isArray(x.turnos)) S.turnos = x.turnos;
@@ -255,20 +606,19 @@ a.nvlink{color:var(--accent);font-weight:600;text-decoration:none} a.nvlink:hove
   function recordar() {
     clearTimeout(prefT);
     prefT = setTimeout(() => {
-      const x = { f: S.f, qinf: S.qinf || "", abiertas: [...S.abiertas].slice(-30), infSel: S.infSel || "", turnos: S.turnos.slice(-20), borrador: S.borrador || "", vista: vista(), actualizado: new Date().toISOString() };
+      const x = { f: S.f, qinf: S.qinf || "", fi: S.fi, abiertas: [...S.abiertas].slice(-30), infSel: S.infSel || "", turnos: S.turnos.slice(-20), borrador: S.borrador || "", vista: vista(), actualizado: new Date().toISOString() };
       try { localStorage.setItem(PREF_LS, JSON.stringify(x)); } catch (e) { /* sin almacenamiento */ }
       if (S.db) S.db.doc(PREF).set(x).catch(() => {});
     }, 800);
   }
   function guardar() {
     if (!S.db) return;
-    clearTimeout(guardadoT); marcar("Guardando…");
+    clearTimeout(guardadoT);
     guardadoT = setTimeout(async () => {
-      try { S.cfg.nvs = [...S.seguidas].sort(); await S.db.doc("seguimiento/config").set({ ...S.cfg, actualizado: new Date().toISOString() }); marcar(`Guardado · seguís ${S.seguidas.size} NV`); }
-      catch (e) { marcar("No se pudo guardar: " + (e.message || e.code) + ". Tocá de nuevo para reintentar."); }
+      try { S.cfg.nvs = [...S.seguidas].sort(); await S.db.doc("seguimiento/config").set({ ...S.cfg, actualizado: new Date().toISOString() }); }
+      catch (e) { toast("No se pudo guardar.", "Reintentar", guardar); }
     }, 600);
   }
-  const marcar = t => { estadoGuardado = t; const el = $("#guardado"); if (el) el.textContent = t; };
 
   // ---------------------------------------------------------------- navegación
   const VISTAS = ["monitoreo", "informes", "chat", "config"];
@@ -276,21 +626,32 @@ a.nvlink{color:var(--accent);font-weight:600;text-decoration:none} a.nvlink:hove
   function render() {
     recordar();
     for (const v of VISTAS) { const a = $("#n-" + v); if (v === vista() || (v === "monitoreo" && vista() === "nv")) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
+    try { $("#atras").hidden = !(pila.length || vista() !== "monitoreo"); } catch (e) { /* todavía cargando */ }
     ({ monitoreo: renderMon, informes: renderInf, chat: renderChat, config: renderCfg, nv: renderNV })[vista()]();
   }
-  // botón Atrás: pila propia de pantallas (dentro de claude.ai el «atrás» del navegador no siempre vuelve a la pantalla anterior)
+  // pila propia de pantallas (dentro de claude.ai el «atrás» del navegador no siempre vuelve a la pantalla anterior)
   const pila = []; let hashAnt = location.hash || "#monitoreo", volviendo = false;
-  const pintarAtras = () => { $("#atras").hidden = !pila.length; };
   window.addEventListener("hashchange", () => {
     const h = location.hash || "#monitoreo";
     if (!volviendo && h !== hashAnt) { pila.push(hashAnt); if (pila.length > 50) pila.shift(); }
-    volviendo = false; hashAnt = h; pintarAtras(); render();
+    volviendo = false; hashAnt = h; render();
   });
-  $("#atras").addEventListener("click", () => { if (!pila.length) return; volviendo = true; location.hash = pila.pop(); });
+  const volver = () => { if (pila.length) { volviendo = true; location.hash = pila.pop(); } else location.hash = "monitoreo"; };
+  $("#atras").addEventListener("click", volver);
+
+  // ---------------------------------------------------------------- tablas que en celular se vuelven tarjetas
+  const rt = (cols, filas) => `<div class="tbl"><table class="rt"><thead><tr>${cols.map(c => `<th${c.n ? ' class="n"' : ""}>${c.l}</th>`).join("")}</tr></thead><tbody>
+    ${filas.map(x => `<tr>${cols.map((c, i) => { const v = c.f(x); return `<td data-l="${esc(c.l)}" class="${i === 0 ? "first " : ""}${c.n ? "n " : ""}${c.m ? "num " : ""}${v === "—" || v === "" ? "vacia" : ""}">${v}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>`;
+  const vin = v => FUERTES.includes(v) ? `<span class="vin ok" title="Vinculada por ${esc(v)}">✓ ${esc(v)}</span>` : `<span class="vin pos" title="Vínculo posible: el mismo material puede ser de otra obra">≈ posible</span>`;
+  const colVin = { l: "Vínculo", f: x => vin(x.v) };
+  const recepTxt = (V, r) => (V.recep.get(r.Id_renglon) || []).map(x => `R ${esc(x.N_remito)} (${esc(F(x.Fecha))})`).join(", ") || "—";
+  const AYUDA_VIN = "«≈ posible» quiere decir que la compra es del mismo material de la fórmula, pero puede ser de otra obra. ✓ es un vínculo seguro (centro de costo, comentario, OP o SC).";
 
   // ---------------------------------------------------------------- Monitoreo
-  const FILTROS = [["emp", "Empresa", n => n.emp], ["ven", "Vendedor", n => n.vendedor], ["cli", "Cliente", n => n.cliente || "(sin dato)"], ["ent", "Entrega", n => n.entrega]];
-  const resumenMs = sel => !sel.length ? "Todos" : sel.length === 1 ? sel[0] : sel.length + " elegidos";
+  const FILTROS = [["emp", "Empresa", n => n.emp, EMPN], ["ven", "Vendedor", n => n.vendedor, vend], ["cli", "Cliente", n => n.cliente || "(sin dato)", tc], ["ent", "Entrega", n => n.entrega, x => x]];
+  const DISP = Object.fromEntries(FILTROS.map(f => [f[0], f[3]]));
+  const resumenMs = (k, sel) => !sel.length ? "Todos" : sel.length === 1 ? DISP[k](sel[0]) : sel.length + " elegidos";
+  const nFiltros = () => FILTROS.filter(([k]) => S.f[k].length).length;
   function filtradas(excepto) {
     const q = norm(S.f.q).split(/\s+/).filter(Boolean);
     return S.nvs.filter(n => {
@@ -301,137 +662,179 @@ a.nvlink{color:var(--accent);font-weight:600;text-decoration:none} a.nvlink:hove
     });
   }
   function msHtml(k, etq, fn) {
-    const ops = [...new Set(filtradas(k).map(fn).concat(S.f[k]))].sort((a, b) => String(a).localeCompare(String(b), "es", { numeric: true })), sel = S.f[k];
-    return `<div class="ms"><span>${etq}</span><details data-ms="${k}"><summary class="${sel.length ? "on" : ""}">${esc(resumenMs(sel))}</summary><div class="mspop">
-      ${ops.length > 8 ? `<input type="search" class="msq" placeholder="Buscar en la lista…" aria-label="Buscar en ${esc(etq)}">` : ""}
-      <div class="msbar"><button type="button" data-msall="${k}">Marcar visibles</button><button type="button" data-msnone="${k}">Ninguno (todos)</button></div>
-      <div class="mslist">${ops.map(o => `<label><input type="checkbox" data-msk="${k}" value="${esc(o)}" ${sel.includes(o) ? "checked" : ""}>${esc(o)}</label>`).join("")}</div></div></details></div>`;
+    const ops = [...new Set(filtradas(k).map(fn).concat(S.f[k]))].sort((a, b) => String(DISP[k](a)).localeCompare(String(DISP[k](b)), "es", { numeric: true })), sel = S.f[k];
+    return `<div class="ms"><span>${etq}</span><details data-ms="${k}"><summary class="${sel.length ? "on" : ""}">${esc(resumenMs(k, sel))}</summary><div class="mspop">
+      ${ops.length > 8 ? `<input type="search" class="msq" placeholder="Buscar…" aria-label="Buscar en ${esc(etq)}">` : ""}
+      <div class="msbar"><button type="button" data-msall="${k}">Marcar visibles</button><button type="button" data-msnone="${k}">Limpiar</button></div>
+      <div class="mslist">${ops.map(o => `<label><input type="checkbox" data-msk="${k}" value="${esc(o)}" ${sel.includes(o) ? "checked" : ""}>${esc(DISP[k](o))}</label>`).join("")}</div></div></details></div>`;
+  }
+  const hoyItems = () => { const i = S.informes[0]; if (!i) return []; return (i.nvs || []).flatMap(x => (x.items || []).filter(t => t.nivel === "atencion").map(t => ({ ...t, x }))); };
+  const hashNVx = x => { const m = String(x.clave || "").split("|"); return `nv-${x.emp || m[0]}-${x.nv || m[1]}`; };
+  function pintarResumen() {
+    const el = $("#resumen"); if (!el) return;
+    const sg = S.nvs.filter(n => S.seguidas.has(n.clave));
+    if (!sg.length) { el.innerHTML = `<div class="bienvenida">${SVG.star}<div><b>Tocá la estrella de las NV que querés seguir.</b><span>Cada mañana vas a ver acá lo que cambió.</span></div></div>`; return; }
+    let sin = 0, ocp = 0; for (const n of sg.slice(0, 150)) { const r = resumen(n); sin += r.sinCompra; ocp += r.ocPend; }
+    const hoy = hoyItems(), inf = S.informes[0];
+    el.innerHTML = `<div class="kpis">
+        <div class="kpi k-brand"><b>${sg.length}</b><span>NV seguidas</span></div>
+        <div class="kpi ${hoy.length ? "k-amber" : ""}"><b>${hoy.length}</b><span>Para mirar hoy</span></div>
+        <div class="kpi ${sin ? "k-bad" : ""}"><b>${sin}</b><span>Materiales sin compra</span></div>
+        <div class="kpi ${ocp ? "k-info" : ""}"><b>${ocp}</b><span>OC por recibir</span></div></div>
+      ${hoy.length ? `<div class="card hoy"><div class="card-h"><h2>${SVG.alert}Para mirar hoy</h2><a href="#informes">Informe del ${esc(F(inf.fecha))} →</a></div>
+        <ul>${hoy.slice(0, 6).map(t => `<li><a href="#${esc(hashNVx(t.x))}"><span class="hoy-nv">${esc(EMPN(t.x.emp || ""))} · NV ${esc(t.x.nv || "")} · ${esc(tc(t.x.intro?.cliente || t.x.cliente || ""))}</span><span class="hoy-t">${esc(t.texto)}</span></a></li>`).join("")}</ul>
+        ${hoy.length > 6 ? `<p class="small mute" style="margin-top:6px">Y ${hoy.length - 6} más en el informe.</p>` : ""}</div>` : ""}`;
   }
   function renderMon() {
-    app.innerHTML = `<section style="display:flex;flex-direction:column;gap:12px">
-      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline"><h2>Elegí las NV que querés seguir</h2>
-        <span class="estado" id="guardado">${esc(estadoGuardado || (S.db ? `Seguís ${S.seguidas.size} NV` : ""))}</span></div>
-      <p class="small mute">Todos los días a las 8:30 llega a <a href="#informes">Informes</a> lo que cambió en las NV marcadas: la NV, sus fórmulas, las SC y OC de sus materiales, las recepciones, los remitos y las facturas.</p>
-      <div class="barra"><label class="q">Buscar<input type="search" id="q" value="${esc(S.f.q)}" placeholder="NV, cliente, código, equipo, OC del cliente…"></label>
-        <span id="filtros" style="display:contents">${FILTROS.map(([k, e, fn]) => msHtml(k, e, fn)).join("")}</span>
-        <label class="chk"><input type="checkbox" id="soloSeg" ${S.f.soloSeg ? "checked" : ""}>Solo las que sigo</label></div>
-      <div class="barra"><button id="segVis">Seguir las visibles</button><button id="noVis">Dejar de seguir las visibles</button><span class="estado" id="cuenta"></span></div>
-      <div id="tabla"></div></section>`;
-    pintarTabla();
+    const nf = nFiltros();
+    app.innerHTML = `<section class="stack">
+      <div class="cp"><div class="bc">Notas de venta</div><span class="cuenta" id="cuenta"></span></div>
+      <div id="resumen" class="stack"></div>
+      <div class="toolbar">
+        <label class="search">${SVG.search}<input type="search" id="q" value="${esc(S.f.q)}" placeholder="Buscar NV, cliente, código, equipo, OC…" aria-label="Buscar">${btnMic("q")}</label>
+        <div class="segm" role="group" aria-label="Qué NV mostrar"><button type="button" data-solo="0" aria-pressed="${!S.f.soloSeg}">Todas</button><button type="button" data-solo="1" aria-pressed="${S.f.soloSeg}">Seguidas <b id="nseg">${S.seguidas.size}</b></button></div>
+        <button type="button" id="fbtn" class="only-m" aria-expanded="${S.fOpen}">${SVG.filter}Filtros${nf ? ` (${nf})` : ""}</button>
+        <span id="borrarWrap" style="display:contents"></span>
+      </div>
+      <div class="filtros ${S.fOpen ? "open" : ""}" id="filtros">${FILTROS.map(([k, e, fn]) => msHtml(k, e, fn)).join("")}</div>
+      <div class="masivo"><button type="button" class="link" id="segVis">Seguir todas las que se ven</button><button type="button" class="link" id="noVis">Dejar de seguir las que se ven</button></div>
+      <div id="tabla"></div>
+    </section>`;
+    pintarResumen(); pintarTabla();
   }
   function pintarTabla() {
     recordar();
-    const rows = filtradas(), muestra = rows.slice(0, 400);
-    $("#cuenta").textContent = `${rows.length} NV${rows.length > muestra.length ? ` (se muestran ${muestra.length}: filtrá para ver el resto)` : ""} · ${rows.filter(n => S.seguidas.has(n.clave)).length} seguidas`;
-    if (!rows.length) { $("#tabla").innerHTML = `<div class="vacio">Ninguna NV con esos filtros.</div>`; return; }
-    const pEnt = e => `<span class="pill ${e === "Entregada" ? "p-ok" : e === "Entrega parcial" ? "p-warn" : e === "Pendiente" ? "p-info" : "p-bad"}">${esc(e)}</span>`;
-    $("#tabla").innerHTML = `<div class="tbl"><table><thead><tr><th>Seguir</th><th>NV</th><th>Fecha</th><th>Cliente</th><th>Vendedor</th><th>Código</th><th>Equipo o artículo</th><th class="n">Renglones</th><th class="n">Con fórmula</th><th>Entrega</th><th>Factura</th></tr></thead><tbody>
-      ${muestra.map(n => { const ab = S.abiertas.has(n.clave), sg = S.seguidas.has(n.clave); return `<tr class="fila-nv ${sg ? "seg" : ""}" data-ir="${esc(hashNV(n))}">
-        <td><input type="checkbox" data-seg="${esc(n.clave)}" ${sg ? "checked" : ""} aria-label="Seguir NV ${esc(n.nv)}" style="width:18px;height:18px"></td>
-        <td><button class="abrir" data-ab="${esc(n.clave)}" aria-expanded="${ab}"><span class="fl" aria-hidden="true">${ab ? "▾" : "▸"}</span></button> <a class="nvlink num" href="#${esc(hashNV(n))}" title="Ver todo el detalle de la NV">${esc(n.emp)} ${esc(n.nv)}</a></td>
-        <td class="num">${esc(F(n.fecha))}</td><td>${esc(n.cliente)}</td><td>${esc(n.vendedor)}</td><td class="num">${esc(n.codigo)}${n.masCod > 0 ? ` <span class="small mute" title="${esc(n.ren.map(r => r.Codigo).filter(Boolean).join(", "))}">+${n.masCod}</span>` : ""}</td><td>${esc(n.desc)}</td>
-        <td class="n num">${n.ren.length}</td><td class="n num">${n.formulas}</td><td>${pEnt(n.entrega)}</td><td>${n.facturada ? '<span class="pill p-ok">Sí</span>' : '<span class="small mute">—</span>'}</td></tr>
-        ${ab ? `<tr class="det"><td colspan="11">${detalle(n)}</td></tr>` : ""}`; }).join("")}</tbody></table></div>`;
+    const rows = filtradas(), muestra = rows.slice(0, S.lim);
+    pintarCuenta(rows);
+    const bw = $("#borrarWrap"), act = nFiltros() + (S.f.q.trim() ? 1 : 0);
+    if (bw) bw.innerHTML = act ? `<button type="button" id="borrarF" class="borrar" title="Saca la búsqueda y todos los filtros">✕ Borrar filtros (${act})</button>` : "";
+    if (!rows.length) { $("#tabla").innerHTML = `<div class="vacio"><b>No hay NV con esos filtros.</b>${S.f.q || nFiltros() || S.f.soloSeg ? `<button type="button" id="limpiarF">Limpiar búsqueda y filtros</button>` : ""}</div>`; return; }
+    $("#tabla").innerHTML = `<div class="tbl"><table class="lista"><thead><tr><th class="c-star"><span style="position:absolute;left:-9999px">Seguir</span></th><th>NV</th><th>Fecha</th><th>Cliente</th><th>Equipo o artículo</th><th>Vendedor</th><th>Entrega</th><th>Factura</th></tr></thead><tbody>
+      ${muestra.map(n => { const sg = S.seguidas.has(n.clave); return `<tr class="fila-nv ${sg ? "seg" : ""}" data-ir="${esc(hashNV(n))}">
+        <td class="c-star"><button type="button" class="star" data-seg="${esc(n.clave)}" aria-pressed="${sg}" aria-label="Seguir NV ${esc(n.nv)}" title="Seguir">${SVG.star}</button></td>
+        <td class="c-nv"><a class="nvlink" href="#${esc(hashNV(n))}"><span class="emp">${esc(EMPN(n.emp))}</span>${esc(n.nv)}</a></td>
+        <td class="c-fe num">${esc(F(n.fecha))}</td>
+        <td class="c-cli">${esc(n.cli)}</td>
+        <td class="c-eq"><span class="desc">${esc(n.desc)}</span><span class="sub"><span class="num">${esc(n.codigo)}</span>${n.masCod > 0 ? ` +${n.masCod}` : ""} · ${n.ren.length} ${n.ren.length === 1 ? "renglón" : "renglones"}</span></td>
+        <td class="c-ven">${esc(n.ven)}</td>
+        <td class="c-ent">${pill(n.entrega, ENT_C[n.entrega] || "")}</td>
+        <td class="c-fac">${n.facturada ? pill("Facturada", "p-ok") : '<span class="small mute">Sin facturar</span>'}</td></tr>`; }).join("")}</tbody></table></div>
+      ${rows.length > muestra.length ? `<div class="mas"><button type="button" id="verMas">Ver más · quedan ${N(rows.length - muestra.length, 0)}</button></div>` : ""}`;
   }
   const hashNV = n => `nv-${n.emp}-${n.nv}`;
+  function pintarCuenta(rows) {
+    rows = rows || filtradas();
+    const c = $("#cuenta"); if (c) c.textContent = `${N(rows.length, 0)} NV`;
+    const ns = $("#nseg"); if (ns) ns.textContent = S.seguidas.size;
+  }
+  function toggleSeg(k) {
+    const on = !S.seguidas.has(k); on ? S.seguidas.add(k) : S.seguidas.delete(k);
+    document.querySelectorAll("[data-seg]").forEach(b => { if (b.dataset.seg !== k) return; b.setAttribute("aria-pressed", String(on)); if (b.dataset.lbl) b.querySelector("span").textContent = on ? "Siguiendo" : "Seguir esta NV"; b.closest("tr")?.classList.toggle("seg", on); });
+    guardar(); pintarCuenta(); pintarResumen();
+    if (!S.db) toast("Para guardar lo que seguís, abrí la página desde claude.ai.");
+  }
   app.addEventListener("click", e => {
     const tr = e.target.closest("tr.fila-nv"); if (!tr) return;
-    if (e.target.closest("input, button, a, label")) return;  // la casilla Seguir y el desplegable siguen funcionando
+    if (e.target.closest("input, button, a, label")) return;
     location.hash = tr.dataset.ir;
   });
-  function estadoMaterial(nec, sc, oc, rec) {
-    if (rec > 0 && rec + 1e-9 >= nec) return ["Recibido", "p-ok"];
-    if (rec > 0) return ["Recibido parcial", "p-warn"];
-    if (oc > 0) return [oc + 1e-9 >= nec ? "Con OC" : "OC parcial", "p-info"];
-    if (sc > 0) return ["Con SC, sin OC", "p-warn"];
-    return ["Sin compra vinculada", "p-bad"];
+  // ---------------------------------------------------------------- pantalla de una NV
+  const nvActual = () => { const m = location.hash.match(/^#nv-([A-Za-z]+)-(\d+)$/); return m && idxNV.get(m[1].toUpperCase() + "|" + nv0(m[2])); };
+  function vozNV(n) {
+    const r = resumen(n);
+    const l = [`${EMPN(n.emp)}, nota de venta ${n.nv}, del ${F(n.fecha)}. Cliente: ${n.cli}. Vendedor: ${n.ven}.`,
+      `Entrega: ${n.entrega.toLowerCase()}. Facturado: ${r.fac} de ${n.ren.length} renglones.`];
+    if (r.mats.length) l.push(`La fórmula tiene ${r.mats.length} materiales: ${Object.entries(r.cuenta).map(([k, v]) => `${v} ${k.toLowerCase()}`).join(", ")}.`);
+    l.push(`${r.V.oc.length} órdenes de compra vinculadas, ${r.ocPend} con material por recibir. ${r.V.sc.length} solicitudes de compra vinculadas.`);
+    return l.join("\n");
   }
   function renderNV() {
-    const m = location.hash.match(/^#nv-([A-Za-z]+)-(\d+)$/), n = m && idxNV.get(m[1].toUpperCase() + "|" + nv0(m[2]));
+    const n = nvActual();
     if (!n) { app.innerHTML = `<div class="vacio"><b>No encontré esa NV.</b><a href="#monitoreo">Volver a la lista</a></div>`; return; }
-    const V = vinculos(n), sg = S.seguidas.has(n.clave);
-    const imp = {}; n.ren.forEach(r => { imp[r.Moneda || "sin moneda"] = (imp[r.Moneda || "sin moneda"] || 0) + (+r.Importe || 0); });
-    const ocs = [...new Set(n.ren.map(r => r.OC_cliente).filter(Boolean))], fac = n.ren.filter(r => r._fac.length).length;
-    // materiales de la fórmula: necesario (cantidad por unidad × cantidad vendida) contra SC, OC y recibido de las vinculadas
-    const qProd = {}; n.ren.forEach(r => { const k = r.Codigo.toUpperCase(); qProd[k] = (qProd[k] || 0) + (+r.Cantidad || 0); });
-    const mat = new Map();
-    for (const r of tabla(n.emp, "fl")) {
-      const k = r.Producto.toUpperCase(); if (!(k in qProd) || r.Tipo_SE_MP !== "MP") continue;
-      const c = r.Componente.toUpperCase(), x = mat.get(c) || mat.set(c, { cod: r.Componente, desc: r.Desc_componente, un: r.Unidad, nec: 0, proc: new Set() }).get(c);
-      x.nec += (+r.Cant_por_unidad || 0) * (qProd[k] || 0); if (r.Proceso) x.proc.add(r.Proceso);
-    }
-    const sum = (a, cod, f) => a.filter(x => x.r.Codigo.toUpperCase() === cod).reduce((t, x) => t + (+x.r[f] || 0), 0);
-    const mats = [...mat.values()].map(x => { const c = x.cod.toUpperCase(), sc = sum(V.sc, c, "Cant_pedida"), oc = sum(V.oc, c, "Cantidad"), rec = sum(V.oc, c, "Recibido");
-      return { ...x, sc, oc, rec, est: estadoMaterial(x.nec, sc, oc, rec) }; }).sort((a, b) => ["Sin compra vinculada", "Con SC, sin OC", "OC parcial", "Recibido parcial", "Con OC", "Recibido"].indexOf(a.est[0]) - ["Sin compra vinculada", "Con SC, sin OC", "OC parcial", "Recibido parcial", "Con OC", "Recibido"].indexOf(b.est[0]) || a.cod.localeCompare(b.cod));
-    const cuenta = mats.reduce((o, x) => (o[x.est[0]] = (o[x.est[0]] || 0) + 1, o), {});
-    const ocPend = V.oc.filter(x => (+x.r.Cantidad || 0) > (+x.r.Recibido || 0) && x.r.Final !== "1").length;
+    const r = resumen(n), V = r.V, sg = S.seguidas.has(n.clave), mats = r.mats;
+    const imp = {}; n.ren.forEach(x => { imp[x.Moneda || "sin moneda"] = (imp[x.Moneda || "sin moneda"] || 0) + (+x.Importe || 0); });
+    const ocs = [...new Set(n.ren.map(x => x.OC_cliente).filter(Boolean))];
     const hist = S.informes.flatMap(i => ((i.nvs || []).find(x => x.clave === n.clave)?.items || []).map(t => ({ fecha: i.fecha, ...t })));
-    const tablaDocs = (a, cols) => `<div class="tbl"><table><thead><tr>${cols.map(c => `<th${c[2] ? ' class="n"' : ""}>${c[0]}</th>`).join("")}<th>Vínculo</th></tr></thead><tbody>
-      ${a.slice(0, 400).map(x => `<tr>${cols.map(c => `<td class="${c[2] ? "n " : ""}${c[3] ? "num" : ""}">${c[1](x.r)}</td>`).join("")}<td><span class="pill ${FUERTES.includes(x.v) ? "p-ok" : "p-warn"}">${esc(x.v)}</span></td></tr>`).join("")}</tbody></table></div>`;
-    app.innerHTML = `<section style="display:flex;flex-direction:column;gap:16px">
-      <div class="barra"><a href="#monitoreo">← Volver a la lista</a></div>
-      <div class="nvcab"><div style="display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between"><h2>${esc(n.emp)} · NV ${esc(n.nv)} · ${esc(n.cliente)}</h2>
-          <label class="chk"><input type="checkbox" data-seg="${esc(n.clave)}" ${sg ? "checked" : ""} style="width:18px;height:18px">Seguir esta NV</label></div>
-        <div class="intro"><span>Vendedor: <b>${esc(n.vendedor)}</b></span><span>Fecha: <b>${esc(F(n.fecha))}</b></span>${ocs.length ? `<span>OC del cliente: <b>${esc(ocs.join(", "))}</b></span>` : ""}
-          <span>Entrega: <b>${esc(n.entrega)}</b></span><span>Facturado: <b>${fac} de ${n.ren.length} renglones</b></span><span>Importe sin IVA: <b>${esc(impTxt(imp))}</b></span>${V.ops.length ? `<span>OP: <b>${esc(V.ops.join(", "))}</b></span>` : ""}</div>
-        <div class="barra"><button id="nvPreguntar" data-q="Contame el estado de la NV ${esc(n.nv)} de ${esc(n.emp)}: qué falta comprar, recibir, entregar y facturar.">Preguntarle a Claude por esta NV</button></div></div>
-      <div class="cifras"><div class="cifra"><b>${n.ren.length}</b><span>renglones</span></div><div class="cifra"><b>${mats.length}</b><span>materiales en fórmula</span></div>
-        <div class="cifra"><b>${cuenta["Sin compra vinculada"] || 0}</b><span>materiales sin compra vinculada</span></div><div class="cifra"><b>${V.sc.length}</b><span>SC vinculadas</span></div>
-        <div class="cifra"><b>${V.oc.length}</b><span>OC vinculadas</span></div><div class="cifra"><b>${ocPend}</b><span>OC con material por recibir</span></div></div>
-      <div class="bloque"><h3>Renglones de la NV</h3>${detalle(n).match(/<div class="tbl">[\s\S]*?<\/table><\/div>/)[0]}</div>
-      <div class="bloque"><h3>Materiales de la fórmula</h3>
-        ${mats.length ? `<p class="small mute">Necesario = cantidad por unidad de la fórmula × cantidad vendida. Pedido, en OC y recibido salen de las SC y OC vinculadas a la NV (por cualquier vínculo); un material comprado para varias obras puede figurar en otra. «Sin compra vinculada» no quiere decir que falte: puede salir de stock o de una compra de hace más de 12 meses (lo que se lee del sistema). ${Object.entries(cuenta).map(([k, v]) => `${v} ${k.toLowerCase()}`).join(" · ")}.</p>
-        <div class="tbl"><table><thead><tr><th>Estado</th><th>Código</th><th>Material</th><th class="n">Necesario</th><th>Unidad</th><th class="n">En SC</th><th class="n">En OC</th><th class="n">Recibido</th><th>Proceso</th></tr></thead><tbody>
-        ${mats.map(x => `<tr><td><span class="pill ${x.est[1]}">${esc(x.est[0])}</span></td><td class="num">${esc(x.cod)}</td><td>${esc(x.desc)}</td><td class="n num">${Ng(x.nec)}</td><td>${esc(x.un)}</td><td class="n num">${x.sc ? Ng(x.sc) : "—"}</td><td class="n num">${x.oc ? Ng(x.oc) : "—"}</td><td class="n num">${x.rec ? Ng(x.rec) : "—"}</td><td class="small">${esc([...x.proc].join(", "))}</td></tr>`).join("")}</tbody></table></div>`
-        : `<p class="small mute">Esta NV no tiene fórmula en los datos leídos.</p>`}</div>
-      <div class="bloque"><h3>Órdenes de compra vinculadas (${V.oc.length})</h3>${V.oc.length ? tablaDocs(V.oc, [["OC", r => esc(r.N_OC), 0, 1], ["Fecha", r => esc(F(r.Fecha)), 0, 1], ["Proveedor", r => esc(r.Proveedor)], ["Código", r => esc(r.Codigo), 0, 1], ["Descripción", r => esc(r.Descripcion)], ["Cant.", r => Ng(r.Cantidad), 1, 1], ["Recibido", r => Ng(r.Recibido), 1, 1], ["Entrega", r => esc(F(r.Entrega)), 0, 1], ["Importe", r => N(r.Importe) + " " + esc(r.Moneda), 1, 1], ["Recepciones", r => (V.recep.get(r.Id_renglon) || []).map(x => `R ${esc(x.N_remito)} (${esc(F(x.Fecha))})`).join(", ") || "—"]]) : '<p class="small mute">Ninguna.</p>'}</div>
-      <div class="bloque"><h3>Solicitudes de compra vinculadas (${V.sc.length})</h3>${V.sc.length ? tablaDocs(V.sc, [["SC", r => esc(r.N_SC), 0, 1], ["Fecha", r => esc(F(r.Fecha)), 0, 1], ["Código", r => esc(r.Codigo), 0, 1], ["Descripción", r => esc(r.Descripcion)], ["Pedido", r => Ng(r.Cant_pedida), 1, 1], ["Autorizado", r => Ng(r.Cant_autorizada), 1, 1], ["En OC", r => Ng(r.Cant_en_OC), 1, 1], ["Límite", r => esc(F(r.Fecha_limite)), 0, 1], ["Centro de costo", r => esc(r.Centro_costo)]]) : '<p class="small mute">Ninguna.</p>'}</div>
-      <div class="bloque"><h3>Historial de cambios</h3>${hist.length ? `<div class="tbl"><table><thead><tr><th>Fecha</th><th>Tipo</th><th>Cambio</th></tr></thead><tbody>${hist.map(h => `<tr><td class="num">${esc(F(h.fecha))}</td><td><span class="pill ${h.nivel === "atencion" ? "p-warn" : "p-info"}">${esc(h.tipo)}</span></td><td>${esc(h.texto)}</td></tr>`).join("")}</tbody></table></div>`
-        : `<p class="small mute">${sg ? "Todavía no hay cambios registrados para esta NV." : "Los cambios se registran para las NV que seguís."}</p>`}</div>
+    const pct = (a, b) => b ? a / b : 0;
+    const PASOS = ["Pendiente", "Entrega parcial", "Entregada", "Facturada"];
+    const paso = n.entrega === "Entregada" ? (r.fac === n.ren.length ? 3 : 2) : n.entrega === "Entrega parcial" ? 1 : 0;
+    const ENT_R = { "Entregado": "p-ok", "Parcial": "p-warn", "Pendiente": "p-info", "Sin cantidad": "p-bad" }, ORD_R = ["Pendiente", "Parcial", "Sin cantidad", "Entregado"];
+    const PLU = { "Entregado": ["entregado", "entregados"], "Parcial": ["parcial", "parciales"], "Pendiente": ["pendiente", "pendientes"], "Sin cantidad": ["sin cantidad", "sin cantidad"] };
+    n.ren.forEach(x => { const c = +x.Cantidad || 0, e = Math.min(+x.Entregado || 0, c); x._est = !c ? "Sin cantidad" : e + 1e-9 >= c ? "Entregado" : e > 0 ? "Parcial" : "Pendiente"; });
+    const renOrd = [...n.ren].sort((a, b) => ORD_R.indexOf(a._est) - ORD_R.indexOf(b._est));
+    const cR = renOrd.reduce((o, x) => (o[x._est] = (o[x._est] || 0) + 1, o), {});
+    const resRen = `<div class="res-ren">${ORD_R.filter(k => cR[k]).map(k => pill(`${cR[k]} ${PLU[k][cR[k] > 1 ? 1 : 0]}`, ENT_R[k])).join("")}</div>`;
+    app.innerHTML = `<section class="stack">
+      <div class="cp"><div class="bc"><button type="button" class="bc-link" id="volver">Notas de venta</button><span>/</span>NV ${esc(n.nv)}</div>
+        <div class="sbar" aria-label="Estado de la NV">${PASOS.map((t, k) => `<span class="${k === paso ? "on" : k < paso ? "hecho" : ""}"${k === paso ? ' aria-current="step"' : ""}>${t}</span>`).join("")}</div></div>
+      <div class="card nvcab">
+        <div class="nvcab-h"><div><div class="eyebrow">${esc(EMPN(n.emp))} · Nota de venta del ${esc(F(n.fecha))}</div><h2 class="nv-num">NV ${esc(n.nv)}</h2><p class="nv-cli">${esc(n.cli)}</p></div>
+          <button type="button" class="star big" data-seg="${esc(n.clave)}" data-lbl="1" aria-pressed="${sg}">${SVG.star}<span>${sg ? "Siguiendo" : "Seguir esta NV"}</span></button></div>
+        <div class="acts">${btnVoz("nv", "Escuchar resumen")}<button type="button" id="nvPreguntar" data-q="Contame el estado de la NV ${esc(n.nv)} de ${esc(n.emp)}: qué falta comprar, recibir, entregar y facturar.">${SVG.chat}Preguntarle a Claude</button></div>
+        <dl class="meta"><div><dt>Vendedor</dt><dd>${esc(n.ven)}</dd></div>${ocs.length ? `<div><dt>OC del cliente</dt><dd class="num">${esc(ocs.join(", "))}</dd></div>` : ""}
+          <div><dt>Importe sin IVA</dt><dd class="num">${esc(impTxt(imp))}</dd></div>${V.ops.length ? `<div><dt>OP</dt><dd class="num">${esc(V.ops.join(", "))}</dd></div>` : ""}
+          <div><dt>Entrega</dt><dd>${pill(n.entrega, ENT_C[n.entrega] || "")}</dd></div></dl>
+      </div>
+      <div class="bloque"><div class="bloque-h"><h3>Renglones de la NV <small>${n.ren.length}</small></h3></div>${resRen}${rt([
+        { l: "Estado", f: x => pill(x._est, ENT_R[x._est]) }, { l: "Código", m: 1, f: x => esc(x.Codigo) + (x._f ? '<span class="tag">fórmula</span>' : "") }, { l: "Descripción", f: x => esc(x.Descripcion) },
+        { l: "Cant.", n: 1, m: 1, f: x => Ng(x.Cantidad) }, { l: "Entr.", n: 1, m: 1, f: x => Ng(x.Entregado) }, { l: "Fecha entrega", m: 1, f: x => esc(F(x.Entrega)) },
+        { l: "Remitos", f: x => x._rem.map(y => `R ${esc(y.N_remito)} (${esc(F(y.Fecha))})`).join(", ") || "—" },
+        { l: "Facturas", f: x => x._fac.map(y => `${esc(y.Comprobante)} ${esc(y.Numero)} (${esc(F(y.Fecha))})`).join(", ") || "—" }], renOrd)}</div>
+      <div class="bloque"><div class="bloque-h"><h3>Materiales de la fórmula <small>${mats.length}</small></h3>${mats.length ? info("Necesario = cantidad por unidad de la fórmula × cantidad vendida. Pedido, en OC y recibido salen de las SC y OC vinculadas a esta NV. «Sin compra vinculada» no siempre quiere decir que falte: puede salir de stock o de una compra de hace más de 12 meses.") : ""}</div>
+        ${mats.length ? rt([{ l: "Material", f: x => `${esc(x.desc)} <span class="sub num">${esc(x.cod)}</span>` }, { l: "Estado", f: x => pill(x.est[0], x.est[1]) },
+          { l: "Necesario", n: 1, m: 1, f: x => Ng(x.nec) + " " + esc(x.un) }, { l: "En SC", n: 1, m: 1, f: x => x.sc ? Ng(x.sc) : "—" }, { l: "En OC", n: 1, m: 1, f: x => x.oc ? Ng(x.oc) : "—" },
+          { l: "Recibido", n: 1, m: 1, f: x => x.rec ? Ng(x.rec) : "—" }, { l: "Proceso", f: x => esc([...x.proc].join(", ")) || "—" }], mats)
+        : `<p class="small mute">Esta NV no tiene fórmula cargada.</p>`}</div>
+      <div class="bloque"><div class="bloque-h"><h3>Órdenes de compra vinculadas <small>${V.oc.length}</small></h3>${V.oc.length ? info(AYUDA_VIN) : ""}</div>${V.oc.length ? rt([
+        { l: "OC", m: 1, f: x => "OC " + esc(x.r.N_OC) }, { l: "Fecha", m: 1, f: x => esc(F(x.r.Fecha)) }, { l: "Proveedor", f: x => esc(tc(x.r.Proveedor)) },
+        { l: "Material", f: x => `${esc(x.r.Descripcion)} <span class="sub num">${esc(x.r.Codigo)}</span>` }, { l: "Cant.", n: 1, m: 1, f: x => Ng(x.r.Cantidad) }, { l: "Recibido", n: 1, m: 1, f: x => Ng(x.r.Recibido) },
+        { l: "Entrega", m: 1, f: x => esc(F(x.r.Entrega)) }, { l: "Importe", n: 1, m: 1, f: x => N(x.r.Importe) + " " + esc(x.r.Moneda) }, { l: "Recepciones", f: x => recepTxt(V, x.r) }, colVin], V.oc.slice(0, 400)) : '<p class="small mute">Ninguna.</p>'}</div>
+      <div class="bloque"><div class="bloque-h"><h3>Solicitudes de compra vinculadas <small>${V.sc.length}</small></h3>${V.sc.length ? info(AYUDA_VIN) : ""}</div>${V.sc.length ? rt([
+        { l: "SC", m: 1, f: x => "SC " + esc(x.r.N_SC) }, { l: "Fecha", m: 1, f: x => esc(F(x.r.Fecha)) }, { l: "Material", f: x => `${esc(x.r.Descripcion)} <span class="sub num">${esc(x.r.Codigo)}</span>` },
+        { l: "Pedido", n: 1, m: 1, f: x => Ng(x.r.Cant_pedida) }, { l: "Autorizado", n: 1, m: 1, f: x => Ng(x.r.Cant_autorizada) }, { l: "En OC", n: 1, m: 1, f: x => Ng(x.r.Cant_en_OC) },
+        { l: "Límite", m: 1, f: x => esc(F(x.r.Fecha_limite)) || "—" }, { l: "Centro de costo", f: x => esc(x.r.Centro_costo) || "—" }, colVin], V.sc.slice(0, 400)) : '<p class="small mute">Ninguna.</p>'}</div>
+      <div class="bloque"><div class="bloque-h"><h3>Historial de cambios</h3></div>${hist.length ? rt([{ l: "Fecha", m: 1, f: h => esc(F(h.fecha)) }, { l: "Tipo", f: h => pill(h.tipo, h.nivel === "atencion" ? "p-amber" : "p-info") }, { l: "Cambio", f: h => esc(h.texto) }], hist)
+        : `<p class="small mute">${sg ? "Todavía no hay cambios registrados." : "Seguí esta NV para ver acá sus cambios."}</p>`}</div>
     </section>`;
     window.scrollTo(0, 0);
   }
-  app.addEventListener("click", e => { const b = e.target.closest("#nvPreguntar"); if (!b) return; location.hash = "chat"; setTimeout(() => { const box = $("#preg"); if (box) { box.value = b.dataset.q; box.focus(); } }, 50); });
-  function detalle(n) {
-    const V = vinculos(n), cnt = a => a.reduce((o, x) => (o[x.v] = (o[x.v] || 0) + 1, o), {});
-    const resumenV = a => Object.entries(cnt(a)).map(([k, c]) => `${c} por ${k}`).join(" · ") || "ninguna";
-    const ren = `<div><h3>Renglones de la NV</h3><div class="tbl"><table><thead><tr><th>Código</th><th>Descripción</th><th class="n">Cant.</th><th class="n">Entregado</th><th>Entrega</th><th>Remitos</th><th>Facturas</th></tr></thead><tbody>
-      ${n.ren.map(r => `<tr><td class="num">${esc(r.Codigo)}${r._f ? ' <span class="pill p-info">fórmula</span>' : ""}</td><td>${esc(r.Descripcion)}</td><td class="n num">${Ng(r.Cantidad)}</td><td class="n num">${Ng(r.Entregado)}</td><td class="num">${esc(F(r.Entrega))}</td>
-        <td class="small">${r._rem.map(x => `R ${esc(x.N_remito)} (${esc(F(x.Fecha))})`).join(", ") || "—"}</td><td class="small">${r._fac.map(x => `${esc(x.Comprobante)} ${esc(x.Numero)} (${esc(F(x.Fecha))})`).join(", ") || "—"}</td></tr>`).join("")}</tbody></table></div></div>`;
-    const docs = (titulo, a, cols) => !a.length ? "" : `<div><h3>${titulo}</h3><p class="small mute">Vínculo: ${esc(resumenV(a))}. «Material de la fórmula» es un vínculo posible: el mismo material puede ser de otra obra.</p>
-      <div class="tbl"><table><thead><tr>${cols.map(c => `<th${c[2] ? ' class="n"' : ""}>${c[0]}</th>`).join("")}<th>Vínculo</th></tr></thead><tbody>
-      ${a.slice(0, 80).map(x => `<tr>${cols.map(c => `<td class="${c[2] ? "n " : ""}${c[3] ? "num" : ""}">${c[1](x.r)}</td>`).join("")}<td><span class="pill ${FUERTES.includes(x.v) ? "p-ok" : "p-warn"}">${esc(x.v)}</span></td></tr>`).join("")}</tbody></table></div>${a.length > 80 ? `<p class="small mute">y ${a.length - 80} más.</p>` : ""}</div>`;
-    const sc = docs("Solicitudes de compra vinculadas", V.sc, [["SC", r => esc(r.N_SC), 0, 1], ["Fecha", r => esc(F(r.Fecha)), 0, 1], ["Código", r => esc(r.Codigo), 0, 1], ["Descripción", r => esc(r.Descripcion)], ["Pedido", r => Ng(r.Cant_pedida), 1, 1], ["En OC", r => Ng(r.Cant_en_OC), 1, 1], ["Centro de costo", r => esc(r.Centro_costo)]]);
-    const oc = docs("Órdenes de compra vinculadas", V.oc, [["OC", r => esc(r.N_OC), 0, 1], ["Fecha", r => esc(F(r.Fecha)), 0, 1], ["Proveedor", r => esc(r.Proveedor)], ["Código", r => esc(r.Codigo), 0, 1], ["Descripción", r => esc(r.Descripcion)], ["Cant.", r => Ng(r.Cantidad), 1, 1], ["Recibido", r => Ng(r.Recibido), 1, 1], ["Entrega", r => esc(F(r.Entrega)), 0, 1], ["Recepciones", r => (V.recep.get(r.Id_renglon) || []).map(x => `R ${esc(x.N_remito)} (${esc(F(x.Fecha))})`).join(", ") || "—"]]);
-    return `<div class="det-grid"><p class="small">Fórmulas: ${V.productos ? `${n.formulas} renglón(es) con fórmula, ${V.comp} materiales` : "sin fórmula"}${V.ops.length ? ` · OP ${esc(V.ops.join(", "))}` : ""} · SC vinculadas: ${V.sc.length} · OC vinculadas: ${V.oc.length}</p>${ren}${sc}${oc}${!V.sc.length && !V.oc.length ? '<p class="small mute">No se encontraron SC ni OC vinculadas a esta NV (ni por centro de costo, comentario, OP o materiales de la fórmula).</p>' : ""}</div>`;
-  }
-  // eventos de Monitoreo
+  // eventos de Monitoreo y de la NV
   app.addEventListener("input", e => {
     const el = e.target;
-    if (el.id === "q") { S.f.q = el.value; clearTimeout(S.tq); S.tq = setTimeout(() => { pintarTabla(); repintarFiltros(); }, 150); }
+    if (el.id === "q") { S.f.q = el.value; S.lim = 50; clearTimeout(S.tq); S.tq = setTimeout(() => { pintarTabla(); repintarFiltros(); }, 150); }
     else if (el.classList.contains("msq")) { const t = norm(el.value); el.closest("details").querySelectorAll(".mslist label").forEach(l => { l.hidden = !!t && !norm(l.textContent).includes(t); }); }
   });
-  app.addEventListener("change", e => {
-    const el = e.target;
-    if (el.dataset.msk) msAplicar(el.closest("details"));
-    else if (el.id === "soloSeg") { S.f.soloSeg = el.checked; pintarTabla(); repintarFiltros(); }
-    else if (el.dataset.seg) { const k = el.dataset.seg; if (el.checked) S.seguidas.add(k); else S.seguidas.delete(k); el.closest("tr")?.classList.toggle("seg", el.checked); guardar(); pintarCuenta(); }
-  });
-  const pintarCuenta = () => { const rows = filtradas(); const c = $("#cuenta"); if (c) c.textContent = c.textContent.replace(/· \d+ seguidas$/, `· ${rows.filter(n => S.seguidas.has(n.clave)).length} seguidas`); };
+  app.addEventListener("change", e => { const el = e.target; if (el.dataset.msk) msAplicar(el.closest("details")); });
   function msAplicar(det) {
-    const k = det.dataset.ms; S.f[k] = [...det.querySelectorAll("input[data-msk]:checked")].map(x => x.value);
-    const sm = det.querySelector("summary"); sm.textContent = resumenMs(S.f[k]); sm.classList.toggle("on", S.f[k].length > 0);
+    const k = det.dataset.ms; S.f[k] = [...det.querySelectorAll("input[data-msk]:checked")].map(x => x.value); S.lim = 50;
+    const sm = det.querySelector("summary"); sm.textContent = resumenMs(k, S.f[k]); sm.classList.toggle("on", S.f[k].length > 0);
+    const fb = $("#fbtn"); if (fb) { const nf = nFiltros(); fb.innerHTML = SVG.filter + "Filtros" + (nf ? ` (${nf})` : ""); }
     pintarTabla();
   }
   function repintarFiltros() { const f = $("#filtros"); if (f && !f.querySelector("details[open]")) f.innerHTML = FILTROS.map(([k, e, fn]) => msHtml(k, e, fn)).join(""); }
   app.addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.seg) { toggleSeg(b.dataset.seg); return; }
     if (b.dataset.msall !== undefined || b.dataset.msnone !== undefined) {
       const det = b.closest("details"), todas = b.dataset.msall !== undefined;
       det.querySelectorAll(".mslist label").forEach(l => { const c = l.querySelector("input"); if (todas) { if (!l.hidden) c.checked = true; } else c.checked = false; });
       msAplicar(det);
-    } else if (b.dataset.ab) { const k = b.dataset.ab; S.abiertas.has(k) ? S.abiertas.delete(k) : S.abiertas.add(k); pintarTabla(); }
-    else if (b.id === "segVis" || b.id === "noVis") { for (const n of filtradas()) b.id === "segVis" ? S.seguidas.add(n.clave) : S.seguidas.delete(n.clave); guardar(); pintarTabla(); }
+    } else if (b.dataset.solo) { S.f.soloSeg = b.dataset.solo === "1"; S.lim = 50; renderMon(); }
+    else if (b.id === "fbtn") { S.fOpen = !S.fOpen; $("#filtros").classList.toggle("open", S.fOpen); b.setAttribute("aria-expanded", String(S.fOpen)); }
+    else if (b.id === "verMas") { S.lim += 100; pintarTabla(); }
+    else if (b.id === "borrarF") { S.f = { ...S.f, q: "", emp: [], ven: [], cli: [], ent: [] }; S.lim = 50; renderMon(); toast("Filtros borrados."); }
+    else if (b.id === "limpiarF") { S.f = { ...S.f, q: "", soloSeg: false, emp: [], ven: [], cli: [], ent: [] }; S.lim = 50; renderMon(); }
+    else if (b.id === "volver") volver();
+    else if (b.id === "nvPreguntar") { S.borrador = b.dataset.q; location.hash = "chat"; setTimeout(() => { const box = $("#preg"); if (box) { box.value = b.dataset.q; box.focus(); } }, 50); }
+    else if (b.id === "segVis" || b.id === "noVis") {
+      const prev = new Set(S.seguidas), seguir = b.id === "segVis";
+      for (const n of filtradas()) seguir ? S.seguidas.add(n.clave) : S.seguidas.delete(n.clave);
+      const dif = Math.abs(S.seguidas.size - prev.size);
+      if (!dif) { toast("No hubo cambios."); return; }
+      const repintar = () => { guardar(); pintarTabla(); pintarResumen(); };
+      repintar();
+      toast(seguir ? `Ahora seguís ${N(dif, 0)} NV más.` : `Dejaste de seguir ${N(dif, 0)} NV.`, "Deshacer", () => { S.seguidas = prev; repintar(); });
+    }
     else if (b.dataset.inf) { S.infSel = b.dataset.inf; renderInf(); }
     else if (b.dataset.sug) { $("#preg").value = b.dataset.sug; preguntar(); }
     else if (b.id === "enviar") preguntar();
@@ -439,61 +842,116 @@ a.nvlink{color:var(--accent);font-weight:600;text-decoration:none} a.nvlink:hove
     else if (b.id === "limpiarChat") { S.turnos = []; recordar(); renderChat(); }
   });
   document.addEventListener("click", e => { document.querySelectorAll(".ms details[open]").forEach(d => { if (!d.contains(e.target)) { d.open = false; repintarFiltros(); } }); });
-  document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll(".ms details[open]").forEach(d => { d.open = false; d.querySelector("summary").focus(); }); });
-  app.addEventListener("toggle", e => { const d = e.target; if (d.matches?.(".ms details") && d.open) { document.querySelectorAll(".ms details[open]").forEach(o => { if (o !== d) o.open = false; }); d.querySelector(".msq")?.focus(); } }, true);
+  document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll(".ms details[open], details.info[open]").forEach(d => { d.open = false; d.querySelector("summary").focus(); }); });
+  app.addEventListener("toggle", e => { const d = e.target; if (d.matches?.(".ms details") && d.open) { document.querySelectorAll(".ms details[open]").forEach(o => { if (o !== d) o.open = false; }); if (matchMedia("(min-width:721px)").matches) d.querySelector(".msq")?.focus(); } }, true);
 
-  // ---------------------------------------------------------------- Informes (los escribe la tarea diaria de las 8:30)
+  // ---------------------------------------------------------------- Informes (los escribe la tarea diaria)
   const impTxt = o => Object.entries(o || {}).map(([k, v]) => N(v) + " " + k).join(" · ") || "—";
+  // estado del agente: lectura del sistema, informe del día y envío del mail
+  function estadoAgente() {
+    const ahora = new Date(), hoy = ahora.toLocaleDateString("sv-SE", { timeZone: TZ }), hAR = ahora.toLocaleTimeString("es-AR", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false });
+    const dow = new Date(hoy + "T12:00:00").getDay(), e = S.cfg.envio || {}, toca = (e.dias || []).includes(dow), hora = e.hora || "08:30";
+    const [hh, mm] = hora.split(":").map(Number), limite = String(hh + (mm + 20 >= 60 ? 1 : 0)).padStart(2, "0") + ":" + String((mm + 20) % 60).padStart(2, "0");
+    const yaDebia = toca && hAR >= limite, infHoy = S.informes.find(i => i.fecha === hoy), ult = S.informes[0];
+    const lecHoy = String(S.D.leido || "").startsWith(F(hoy)), lecTarde = toca && hAR >= "07:30";
+    const fila = (c, t, d) => `<li class="ea-${c}"><i aria-hidden="true"></i><div><b>${t}</b>${d ? `<span>${d}</span>` : ""}</div></li>`, filas = [];
+    filas.push(lecHoy ? fila("ok", "Lectura del sistema de hoy", esc(S.D.leido)) : fila(lecTarde ? "bad" : "neu", "Última lectura del sistema: " + esc(S.D.leido), lecTarde ? "Hoy todavía no se leyó el sistema." : ""));
+    if (infHoy) filas.push(fila("ok", "Informe de hoy listo", ""));
+    else if (yaDebia && ult) filas.push(fila("bad", "Hoy no llegó el informe", `Tenía que llegar a las ${esc(hora)}.`));
+    else filas.push(fila("neu", ult ? "Último informe: " + esc(F(ult.fecha)) : "Todavía no hay informes", toca && hAR < hora ? `El de hoy llega a las ${esc(hora)}.` : `El próximo llega el siguiente día configurado, a las ${esc(hora)}.`));
+    if (!e.activo) filas.push(fila("neu", "Envío por mail desactivado", 'Se activa en <a href="#config">Ajustes</a>.'));
+    else if (!(e.mails || []).length) filas.push(fila("bad", "El envío por mail está activado, pero no hay destinatarios", 'Agregalos en <a href="#config">Ajustes</a>.'));
+    else if (infHoy) { const m = typeof infHoy.mail === "string" ? infHoy.mail : ""; filas.push(!infHoy.mail ? fila("warn", "El informe de hoy no registra el envío del mail", "Revisá tu casilla.") : /no se|no sali|error|fall/i.test(m) ? fila("bad", "El mail no salió", esc(m)) : fila("ok", "Mail enviado", esc(m))); }
+    else filas.push(fila("neu", `Mail a ${e.mails.length} destinatario${e.mails.length > 1 ? "s" : ""}`, esc(e.mails.join(", "))));
+    for (const p of S.pedidos.filter(p => p.estado === "pendiente").slice(0, 3)) filas.push(fila(Date.now() - Date.parse(p.pedido) > 90 * 60e3 ? "warn" : "neu", `Pedido pendiente: ${p.tipo === "prueba" ? "mail de prueba" : "actualización"} (${esc(hhmm(Date.parse(p.pedido)))})`, Date.now() - Date.parse(p.pedido) > 90 * 60e3 ? "Pasó más de una hora y el agente no lo tomó." : "Lo procesa el agente en su próxima revisión."));
+    const ultP = S.pedidos.find(p => p.estado !== "pendiente");
+    if (ultP && Date.now() - Date.parse(ultP.pedido) < 24 * 3600e3) filas.push(fila(ultP.estado === "hecho" ? "ok" : "bad", `Último pedido: ${ultP.tipo === "prueba" ? "mail de prueba" : "actualización"} · ${ultP.estado === "hecho" ? "hecho" : "con error"}`, esc(ultP.resultado || "")));
+    const h = filas.join(""), g = h.includes("ea-bad") ? "bad" : h.includes("ea-warn") ? "warn" : h.includes("ea-ok") ? "ok" : "neu";
+    return `<div class="card ea ea-g-${g}"><h3>${({ ok: "El agente está funcionando", warn: "Hay algo para revisar", bad: "Algo falló", neu: "Estado del agente" })[g]}</h3><ul>${h}</ul></div>`;
+  }
+  // filtros del informe (selección múltiple, como en Monitoreo)
+  const FI = [["emp", "Empresa", x => x.emp || String(x.clave || "").split("|")[0], EMPN],
+    ["ven", "Vendedor", x => vend((x.intro || {}).vendedor || x.vendedor || "") || "(sin dato)", v => v],
+    ["cli", "Cliente", x => tc((x.intro || {}).cliente || x.cliente || "") || "(sin dato)", v => v],
+    ["cam", "Cambios", x => !(x.items || []).length ? "Sin cambios" : (x.items || []).some(i => i.nivel === "atencion") ? "Para mirar hoy" : "Con novedades", v => v]];
+  const nFI = () => FI.filter(([k]) => S.fi[k].length).length;
+  const nvsInf = (sel, excepto) => (sel.nvs || []).filter(x => FI.every(([k, , fn]) => k === excepto || !S.fi[k].length || S.fi[k].includes(fn(x))));
+  const selInf = () => S.informes.find(i => i.id === S.infSel) || S.informes[0];
+  const resumenFI = (k, sel) => !sel.length ? "Todos" : sel.length === 1 ? FI.find(f => f[0] === k)[3](sel[0]) : sel.length + " elegidos";
+  function pintarFI(sel) {
+    const el = $("#filtrosInf"); if (!el || el.querySelector("details[open]")) return;
+    el.innerHTML = FI.map(([k, etq, fn, disp]) => {
+      const ops = [...new Set(nvsInf(sel, k).map(fn).concat(S.fi[k]))].sort((a, b) => String(disp(a)).localeCompare(String(disp(b)), "es", { numeric: true })), s = S.fi[k];
+      return `<div class="ms"><span>${etq}</span><details data-mi="${k}"><summary class="${s.length ? "on" : ""}">${esc(resumenFI(k, s))}</summary><div class="mspop">
+        ${ops.length > 8 ? `<input type="search" class="msq" placeholder="Buscar…" aria-label="Buscar en ${esc(etq)}">` : ""}
+        <div class="msbar"><button type="button" data-miall="${k}">Marcar visibles</button><button type="button" data-minone="${k}">Limpiar</button></div>
+        <div class="mslist">${ops.map(o => `<label><input type="checkbox" data-mik="${k}" value="${esc(o)}" ${s.includes(o) ? "checked" : ""}>${esc(disp(o))}</label>`).join("")}</div></div></details></div>`;
+    }).join("") + (nFI() ? `<div class="ms"><span>&nbsp;</span><button type="button" id="borrarFI" class="borrar">✕ Borrar filtros (${nFI()})</button></div>` : "");
+  }
+  function miAplicar(det) {
+    const k = det.dataset.mi; S.fi[k] = [...det.querySelectorAll("input[data-mik]:checked")].map(x => x.value);
+    const sm = det.querySelector("summary"); sm.textContent = resumenFI(k, S.fi[k]); sm.classList.toggle("on", S.fi[k].length > 0);
+    pintarInf(selInf());
+  }
+  app.addEventListener("change", e => { if (e.target.dataset.mik) miAplicar(e.target.closest("details")); });
+  app.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.miall !== undefined || b.dataset.minone !== undefined) {
+      const det = b.closest("details"), todas = b.dataset.miall !== undefined;
+      det.querySelectorAll(".mslist label").forEach(l => { const c = l.querySelector("input"); if (todas) { if (!l.hidden) c.checked = true; } else c.checked = false; });
+      miAplicar(det);
+    } else if (b.id === "borrarFI") { S.fi = { emp: [], ven: [], cli: [], cam: [] }; pintarInf(selInf()); toast("Filtros borrados."); }
+  });
+  app.addEventListener("toggle", e => { const d = e.target; if (d.matches?.("details[data-mi]") && !d.open) setTimeout(() => { if (S.informes.length) pintarFI(selInf()); }, 0); }, true);
   function renderInf() {
-    if (!S.db) { app.innerHTML = `<div class="vacio"><b>Los informes se ven desde claude.ai.</b><span>Esta vista no tiene acceso a la base de la página.</span></div>`; return; }
-    if (!S.informes.length) { app.innerHTML = `<div class="vacio"><b>Todavía no hay informes.</b><span>Cada día configurado llega uno con lo que cambió en las NV que seguís (desde la segunda lectura del sistema). Marcalas en <a href="#monitoreo">Monitoreo</a>.</span></div>`; return; }
+    if (!S.db) { app.innerHTML = `<div class="vacio"><b>Los informes se ven desde claude.ai.</b></div>`; return; }
+    if (!S.informes.length) { app.innerHTML = `<section class="stack"><div class="inf-top"><h2>Informes</h2>${btnAct()}</div>${estadoAgente()}<div class="vacio"><b>Todavía no hay informes.</b><span>Seguí algunas NV en <a href="#monitoreo">Monitoreo</a> y cada mañana llega uno con lo que cambió.</span></div></section>`; return; }
     const sel = S.informes.find(i => i.id === S.infSel) || S.informes[0];
-    app.innerHTML = `<section style="display:flex;flex-direction:column;gap:12px"><h2>Informes</h2>
-      <div class="inf-lista" role="group" aria-label="Fecha del informe">${S.informes.slice(0, 30).map(i => `<button data-inf="${esc(i.id)}" aria-pressed="${i.id === sel.id}">${esc(F(i.fecha))}</button>`).join("")}</div>
-      <div class="barra"><label class="q">Buscar en el informe<input type="search" id="qinf" value="${esc(S.qinf || "")}" placeholder="NV, cliente, OC, proveedor, código, palabra…"></label>
-        ${btnVoz("inf", "▶ Escuchar el informe")}<button id="expXls" ${S.dl && window.XLSX ? "" : "disabled"}>Descargar Excel</button><button id="expCopia">Copiar texto</button><span class="estado" id="expEstado"></span></div>
-      <article class="inf" id="infCuerpo"></article></section>`;
+    app.innerHTML = `<section class="stack"><div class="inf-top"><h2>Informes</h2>${btnAct()}</div>${estadoAgente()}
+      <div class="chips" role="group" aria-label="Fecha del informe">${S.informes.slice(0, 30).map(i => `<button type="button" data-inf="${esc(i.id)}" aria-pressed="${i.id === sel.id}">${esc(F(i.fecha))}</button>`).join("")}</div>
+      <div class="toolbar"><label class="search">${SVG.search}<input type="search" id="qinf" value="${esc(S.qinf || "")}" placeholder="Buscar en el informe…" aria-label="Buscar en el informe"></label>
+        ${btnVoz("inf", "Escuchar")}<button type="button" id="expXls" ${S.dl && window.XLSX ? "" : "disabled"}>${SVG.xls}Excel</button><button type="button" id="expCopia">${SVG.copy}Copiar</button></div>
+      <div class="filtros open" id="filtrosInf"></div>
+      <article class="card inf" id="infCuerpo"></article></section>`;
     pintarInf(sel);
   }
   function pintarInf(sel) {
     recordar();
     const q = norm(S.qinf || "").split(/\s+/).filter(Boolean), pasa = t => q.every(w => norm(t).includes(w));
     const marca = t => { let h = esc(t); for (const w of q) { const ws = esc(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); h = h.replace(new RegExp("(" + ws + ")", "gi"), "<mark>$1</mark>"); } return h; };
-    const pN = n => n === "atencion" ? '<span class="pill p-warn">Mirar hoy</span>' : '<span class="pill p-info">Novedad</span>';
-    const nvs = [...(sel.nvs || [])].sort((a, b) => (b.items || []).length - (a.items || []).length || (b.atencion || 0) - (a.atencion || 0));
-    let mostradas = 0;
+    const pN = n => n === "atencion" ? pill("Mirar hoy", "p-amber") : pill("Novedad", "p-info");
+    pintarFI(sel);
+    const todas = (sel.nvs || []).length, nvs = [...nvsInf(sel)].sort((a, b) => (b.items || []).length - (a.items || []).length || (b.atencion || 0) - (a.atencion || 0));
     const secs = nvs.map(x => {
       const it = x.intro || {}, cab = `${x.titulo} ${it.vendedor || x.vendedor || ""} ${(it.equipos || []).join(" ")} ${(it.oc_cliente || []).join(" ")}`;
       const items = (x.items || []).filter(i => !q.length || pasa(cab + " " + i.tipo + " " + i.texto));
       if (q.length && !items.length && !pasa(cab)) return "";
-      mostradas++;
-      return `<div class="inf-nv"><h3 style="margin:0;font-size:15px">${marca(x.titulo)} <span class="small mute">· ${(x.items || []).length ? (x.items || []).length + " cambio(s)" : "sin cambios"}</span></h3>
-        <div class="intro"><span>Vendedor: <b>${marca(it.vendedor || x.vendedor || "")}</b></span><span>NV del <b>${esc(F(it.fecha))}</b></span>${(it.oc_cliente || []).length ? `<span>OC cliente: <b>${marca(it.oc_cliente.join(", "))}</b></span>` : ""}
-          <span>Entrega: <b>${esc(it.entrega || "")}</b> (${esc(it.entregado || "")})</span><span>Facturado: <b>${esc(it.facturados || "")}</b></span><span>Importe: <b>${esc(impTxt(it.importe))}</b></span>
+      return `<div class="inf-nv"><h3><a href="#${esc(hashNVx(x))}">${marca(x.titulo)}</a> <span class="small mute" style="font-weight:400">· ${(x.items || []).length ? (x.items || []).length + " cambio(s)" : "sin cambios"}</span></h3>
+        <div class="intro"><span>Vendedor: <b>${marca(vend(it.vendedor || x.vendedor || ""))}</b></span>${it.fecha ? `<span>NV del <b>${esc(F(it.fecha))}</b></span>` : ""}${(it.oc_cliente || []).length ? `<span>OC cliente: <b>${marca(it.oc_cliente.join(", "))}</b></span>` : ""}
+          ${it.entrega ? `<span>Entrega: <b>${esc(it.entrega)}</b>${it.entregado ? ` (${esc(it.entregado)})` : ""}</span>` : ""}${it.facturados ? `<span>Facturado: <b>${esc(it.facturados)}</b></span>` : ""}${it.importe ? `<span>Importe: <b>${esc(impTxt(it.importe))}</b></span>` : ""}
           ${(it.equipos || []).length ? `<span style="flex-basis:100%">Equipos: ${marca(it.equipos.join("; "))}${it.mas_equipos ? ` y ${it.mas_equipos} más` : ""}</span>` : ""}</div>
-        ${(x.items || []).length ? `<ul>${items.map(i => `<li>${pN(i.nivel)}<span class="pill ${i.vinculo && !FUERTES.includes(i.vinculo) ? "p-warn" : "p-ok"}" title="${esc(i.vinculo ? "Vínculo: " + i.vinculo : "")}">${esc(i.tipo)}</span><span class="t">${marca(i.texto)}${i.vinculo && !FUERTES.includes(i.vinculo) ? ' <span class="small mute">(vínculo posible: material de la fórmula)</span>' : ""}</span></li>`).join("")}</ul>` : `<p class="sinc">Sin cambios.</p>`}</div>`;
+        ${(x.items || []).length ? `<ul>${items.map(i => `<li>${pN(i.nivel)}<span class="tag" style="margin:0">${esc(i.tipo)}</span><span class="t">${marca(i.texto)}${i.vinculo && !FUERTES.includes(i.vinculo) ? ` <span class="vin pos" title="Vínculo posible: el mismo material puede ser de otra obra">≈ posible</span>` : ""}</span></li>`).join("")}</ul>` : `<p class="sinc">Sin cambios.</p>`}</div>`;
     }).join("");
-    $("#infCuerpo").innerHTML = `<div><h2>Informe del ${esc(F(sel.fecha))}</h2><p class="small mute">Lectura del sistema del ${esc(sel.leido || "")}${sel.anterior ? `, comparada con la del ${esc(sel.anterior)}` : ""}.</p></div>
-      ${sel.texto ? `<p style="white-space:pre-wrap">${esc(sel.texto)}</p>` : ""}<p><b>${esc(sel.resumen || "")}</b></p>
-      ${sel.mail ? `<p class="small mute">Mail: ${esc(sel.mail)}</p>` : ""}${secs || (q.length ? `<p class="mute">Nada coincide con «${esc(S.qinf)}».</p>` : "")}`;
+    $("#infCuerpo").innerHTML = `<div class="card-h"><h2>Informe del ${esc(F(sel.fecha))}</h2><span class="small mute">${nFI() ? `${nvs.length} de ${todas} NV · ` : ""}Datos del ${esc(sel.leido || "")}</span></div>
+      ${sel.texto ? `<p style="white-space:pre-wrap">${esc(sel.texto)}</p>` : ""}${sel.resumen ? `<p><b>${esc(sel.resumen)}</b></p>` : ""}${sel.mail ? `<p class="small mute">✉ Mail: ${esc(typeof sel.mail === "string" ? sel.mail : "enviado")}</p>` : ""}
+      ${secs || (q.length ? `<p class="mute">Nada coincide con «${esc(S.qinf)}».</p>` : nFI() ? `<p class="mute">Ninguna NV del informe coincide con los filtros.</p>` : "")}`;
   }
   function filasInf(sel) {
     const out = [["Fecha", "Empresa", "NV", "Cliente", "Vendedor", "Entrega", "Facturado", "Cambio", "Tipo", "Vínculo", "Detalle"]];
-    for (const x of sel.nvs || []) {
+    for (const x of nvsInf(sel)) {
       const it = x.intro || {};
       if (!(x.items || []).length) out.push([F(sel.fecha), x.emp, x.nv, it.cliente || x.cliente, it.vendedor || x.vendedor, it.entrega || "", it.facturados || "", "Sin cambios", "", "", ""]);
       for (const i of x.items || []) out.push([F(sel.fecha), x.emp, x.nv, it.cliente || x.cliente, it.vendedor || x.vendedor, it.entrega || "", it.facturados || "", i.nivel === "atencion" ? "Mirar hoy" : "Novedad", i.tipo, i.vinculo || "", i.texto]);
     }
     return out;
   }
-  // texto para escuchar: más corto que el exportado (sin códigos sueltos de más)
   function vozInf(sel) {
     const l = [`Informe de seguimiento del ${F(sel.fecha)}.`];
     if (sel.texto) l.push(sel.texto);
     l.push(sel.resumen || "");
-    for (const x of [...(sel.nvs || [])].sort((a, b) => (b.items || []).length - (a.items || []).length)) {
+    for (const x of [...nvsInf(sel)].sort((a, b) => (b.items || []).length - (a.items || []).length)) {
       const it = x.intro || {};
-      l.push(`${x.emp} nota de venta ${x.nv}, ${it.cliente || x.cliente}. ${(x.items || []).length === 1 ? "Un cambio." : (x.items || []).length ? (x.items || []).length + " cambios." : "Sin cambios."}`);
+      l.push(`${EMPN(x.emp)} nota de venta ${x.nv}, ${tc(it.cliente || x.cliente)}. ${(x.items || []).length === 1 ? "Un cambio." : (x.items || []).length ? (x.items || []).length + " cambios." : "Sin cambios."}`);
       for (const i of x.items || []) l.push((i.nivel === "atencion" ? "Para mirar hoy: " : "") + i.texto.replace(/ — /g, ". ").replace(/→/g, " pasa a "));
     }
     return l.join("\n");
@@ -502,7 +960,7 @@ a.nvlink{color:var(--accent);font-weight:600;text-decoration:none} a.nvlink:hove
     const l = [`Seguimiento de NV · informe del ${F(sel.fecha)}`, `Lectura del sistema del ${sel.leido || ""}.`, ""];
     if (sel.texto) l.push(sel.texto, "");
     l.push(sel.resumen || "", "");
-    for (const x of sel.nvs || []) {
+    for (const x of nvsInf(sel)) {
       const it = x.intro || {};
       l.push(`${x.titulo} — ${(x.items || []).length ? (x.items || []).length + " cambio(s)" : "sin cambios"}`, `Vendedor: ${it.vendedor || ""} · Entrega: ${it.entrega || ""} (${it.entregado || ""}) · Facturado: ${it.facturados || ""} · Importe: ${impTxt(it.importe)}`);
       for (const i of x.items || []) l.push(`  [${i.nivel === "atencion" ? "MIRAR HOY" : "novedad"}] ${i.tipo}: ${i.texto}`);
@@ -514,59 +972,177 @@ a.nvlink{color:var(--accent);font-weight:600;text-decoration:none} a.nvlink:hove
     const b = e.target.closest("[data-voz]"); if (!b) return;
     const id = b.dataset.voz;
     if (id === "inf") { const sel = S.informes.find(i => i.id === S.infSel) || S.informes[0]; if (sel) leer("inf", vozInf(sel)); }
+    else if (id === "nv") { const n = nvActual(); if (n) leer("nv", vozNV(n)); }
     else if (id.startsWith("msg")) { const t = S.turnos[+id.slice(3)]; if (t) leer(id, t.content); }
   });
   app.addEventListener("input", e => { if (e.target.id === "qinf") { S.qinf = e.target.value; clearTimeout(S.tqi); S.tqi = setTimeout(() => pintarInf(S.informes.find(i => i.id === S.infSel) || S.informes[0]), 150); } });
   app.addEventListener("click", async e => {
     const b = e.target.closest("button"); if (!b) return;
-    const sel = S.informes.find(i => i.id === S.infSel) || S.informes[0], st = t => { const el = $("#expEstado"); if (el) el.textContent = t; };
+    const sel = S.informes.find(i => i.id === S.infSel) || S.informes[0];
+    if (b.id === "actualizar" && !S.mcp) {
+      if (pendiente("actualizar")) return;
+      b.disabled = true; b.innerHTML = SVG.refresh + "Pidiendo…";
+      if (await pedir("actualizar")) toast("Pedido. El agente lo procesa en su próxima revisión (hasta 1 hora) y el informe aparece acá solo.");
+      else { b.disabled = false; b.innerHTML = SVG.refresh + "Buscar actualización"; }
+      return;
+    }
+    if (b.id === "actualizar") {
+      if (S.manual) return;
+      b.disabled = true; b.classList.add("girando"); b.innerHTML = SVG.refresh + "Pidiendo…";
+      const empezo = () => { S.manual = { t: Date.now(), firma: firmaInf() }; guardarManual(); b.outerHTML = btnAct(); };
+      try {
+        await S.mcp.callTool("Claude Code Remote", "fire_trigger", { trigger_id: TRIGGER, text: "Corrida manual pedida desde la página «Seguimiento de NV» (botón Buscar actualización). Leé los datos del sistema y armá el informe como siempre, pero esta vez NO mandes el mail, aunque el envío por mail esté activo." }, { cache: false });
+        empezo(); toast("Arrancó la actualización. Tarda unos minutos: el informe nuevo aparece acá solo.");
+      } catch (x) {
+        const c = x && x.code;
+        if (c === "server_unavailable" || c === "upstream_error" || c === "cancelled") { empezo(); toast("No se sabe si arrancó. Esperá unos minutos: si arrancó, el informe aparece solo."); return; }
+        b.outerHTML = btnAct();
+        toast(({ not_in_manifest: "Falta dar permiso a la página para correr la tarea.", not_granted: "Falta dar permiso a la página para correr la tarea.", approval_required: "Hace falta aprobar el permiso en claude.ai.",
+          server_not_connected: "Falta conectar «Claude Code Remote» en claude.ai → Configuración → Conectores.", needs_reauth: "Hay que volver a conectar «Claude Code Remote» en claude.ai.",
+          blocked_by_policy: "Tu organización no permite correr la tarea desde acá.", tool_error: "La tarea no se pudo iniciar. Solo la puede correr quien la creó." })[c] || "No se pudo pedir la actualización.");
+      }
+      return;
+    }
     if (b.id === "expXls" && sel) {
       try { const ws = XLSX.utils.aoa_to_sheet(filasInf(sel)); ws["!cols"] = [11, 8, 8, 28, 18, 16, 16, 11, 11, 20, 90].map(w => ({ wch: w }));
         const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Informe");
-        await S.dl.save({ filename: `Seguimiento NV ${F(sel.fecha)}.xlsx`, data: new Blob([XLSX.write(wb, { type: "array", bookType: "xlsx" })]) }); st("Excel descargado."); }
-      catch (x) { st(x && x.code === "declined" ? "Descarga cancelada." : "No se pudo descargar: " + (x.message || x.code)); }
+        await S.dl.save({ filename: `Seguimiento NV ${F(sel.fecha)}.xlsx`, data: new Blob([XLSX.write(wb, { type: "array", bookType: "xlsx" })]) }); toast("Excel descargado."); }
+      catch (x) { toast(x && x.code === "declined" ? "Descarga cancelada." : "No se pudo descargar."); }
     } else if (b.id === "expCopia" && sel) {
-      try { await navigator.clipboard.writeText(textoInf(sel)); st("Texto copiado."); } catch (x) { st("No se pudo copiar desde esta vista."); }
+      try { await navigator.clipboard.writeText(textoInf(sel)); toast("Texto copiado."); } catch (x) { toast("No se pudo copiar desde esta vista."); }
     }
   });
 
-  // ---------------------------------------------------------------- Configuración (qué hacer con las completadas y envío por mail)
+  // ---------------------------------------------------------------- Ajustes (completadas y envío por mail)
   const TRIGGER = "trig_01QFZoHWdLEWagE1gF5YfdPy", TZ = "America/Argentina/Buenos_Aires";
   const DIAS = [[1, "Lun"], [2, "Mar"], [3, "Mié"], [4, "Jue"], [5, "Vie"], [6, "Sáb"], [0, "Dom"]];
   const cronDe = env => { const [h, m] = String(env.hora || "08:30").split(":").map(Number); const d = [...(env.dias || [])].sort((a, b) => a - b); return `CRON_TZ=${TZ} ${m || 0} ${h || 0} * * ${d.length && d.length < 7 ? d.join(",") : "*"}`; };
+  const okMail = m => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m);
+  const mailsCfg = () => S.cfg.envio.mails || (S.cfg.envio.mails = []);
+  S.edit = -1;
   function renderCfg() {
     const c = S.cfg, e = c.envio;
-    app.innerHTML = `<section style="display:flex;flex-direction:column;gap:14px"><h2>Configuración</h2>
-      <div class="cfg"><h3 style="margin:0;font-size:15px">Seguimiento</h3>
-        <label class="chk"><input type="checkbox" id="cDejar" ${c.dejar_completadas ? "checked" : ""}>Dejar de seguir automáticamente las NV completadas (todo entregado y facturado)</label>
-        <p class="small mute">El informe del día avisa cuáles se dejaron de seguir. Las podés volver a marcar en Monitoreo.</p></div>
-      <div class="cfg"><h3 style="margin:0;font-size:15px">Informe y envío por mail</h3>
-        <p class="small mute">Los días y la hora son los del informe: ese momento se arma con la última lectura del sistema y, si el envío está activo, se manda por mail. El sistema se lee a las 7:00, así que conviene una hora posterior.</p>
-        <div><span class="small mute">Días</span><div class="dias">${DIAS.map(([n, t]) => `<label><input type="checkbox" data-dia="${n}" ${e.dias.includes(n) ? "checked" : ""}>${t}</label>`).join("")}</div></div>
-        <label class="campo" for="cHora">Hora (Buenos Aires)<input type="time" id="cHora" value="${esc(e.hora)}"></label>
-        <label class="chk"><input type="checkbox" id="cActivo" ${e.activo ? "checked" : ""}>Mandar el informe por mail</label>
-        <label class="campo" for="cMails">Destinatarios (uno por renglón o separados por coma)<textarea id="cMails" placeholder="nombre@empresa.com.ar">${esc((e.mails || []).join("\n"))}</textarea></label>
-        <div class="barra"><button class="prim" id="cGuardar">Guardar configuración</button><span class="estado" id="cEstado"></span></div></div></section>`;
+    app.innerHTML = `<section class="stack"><h2>Ajustes</h2>
+      <div class="card cfg"><h3>Seguimiento</h3>
+        <label class="sw"><input type="checkbox" class="tg" id="cDejar" ${c.dejar_completadas ? "checked" : ""}>Dejar de seguir solas las NV completadas (todo entregado y facturado)</label></div>
+      <div class="card cfg"><h3>Informe diario</h3>
+        <div class="campo">Días<div class="dias">${DIAS.map(([n, t]) => `<label><input type="checkbox" data-dia="${n}" ${e.dias.includes(n) ? "checked" : ""}>${t}</label>`).join("")}</div></div>
+        <label class="campo" for="cHora">Hora<input type="time" id="cHora" min="07:00" value="${esc(e.hora)}"></label>
+        <div class="toolbar"><button type="button" class="prim" id="cGuardar">Guardar</button><span id="cEstado"></span></div></div>
+      <div class="card cfg" id="cDest"></div></section>`;
+    pintarDest();
   }
+  function pintarDest() {
+    const el = $("#cDest"); if (!el) return;
+    const e = S.cfg.envio, ms = mailsCfg();
+    const fila = (m, i) => i === S.edit
+      ? `<li class="editando"><input type="email" id="dEdit" value="${esc(m)}" aria-label="Editar mail"><div class="d-acc"><button type="button" class="prim" data-dok="${i}">Guardar</button><button type="button" data-dno="1">Cancelar</button></div></li>`
+      : `<li><span class="d-ini" aria-hidden="true">${esc(m[0].toUpperCase())}</span><span class="d-mail">${esc(m)}</span><div class="d-acc">
+          ${S.mcp || (BUZON && S.db) ? `<button type="button" data-dprueba="${i}" title="Mandar un mail de prueba solo a ${esc(m)}">${SVG.send}<span>Probar</span></button>` : ""}
+          <button type="button" data-dedit="${i}" title="Editar" aria-label="Editar ${esc(m)}">${SVG.edit}<span>Editar</span></button>
+          <button type="button" class="d-del" data-ddel="${i}" title="Eliminar" aria-label="Eliminar ${esc(m)}">${SVG.trash}<span>Eliminar</span></button></div></li>`;
+    el.innerHTML = `<div class="card-h"><h3>Destinatarios del mail <small class="mute num">${ms.length}</small></h3>${(S.mcp || (BUZON && S.db)) && ms.length > 1 ? `<button type="button" id="dPruebaTodos">${SVG.send}Probar a todos</button>` : ""}</div>
+      <label class="sw"><input type="checkbox" class="tg" id="cActivo" ${e.activo ? "checked" : ""}>Mandar el informe diario por mail</label>
+      ${e.activo && !ms.length ? `<p class="err">El envío está activado pero no hay destinatarios.</p>` : ""}
+      ${ms.length ? `<ul class="dest">${ms.map(fila).join("")}</ul>` : `<p class="small mute">Todavía no agregaste ningún mail.</p>`}
+      <div class="d-add"><input type="email" id="dNuevo" placeholder="nombre@empresa.com.ar" aria-label="Mail nuevo" autocomplete="email" enterkeyhint="done"><button type="button" class="prim" id="dAgregar">+ Agregar</button></div>
+      <p id="dEstado" class="small ${S.dEstadoC || "mute"}">${esc(S.dEstado || "Los cambios de esta lista se guardan solos.")}</p>`;
+    if (S.edit >= 0) { const i = $("#dEdit"); i?.focus(); i?.select(); }
+  }
+  function estDest(t, c) { S.dEstado = t; S.dEstadoC = c; const el = $("#dEstado"); if (el) { el.className = "small " + c; el.textContent = t; } }
+  async function guardarCfg() {
+    if (!S.db) { const t = "No se puede guardar: esta vista no tiene acceso a la base de la página. Abrila desde claude.ai y recargá."; estDest(t, "err"); toast(t); return false; }
+    estDest("Guardando…", "mute");
+    try {
+      S.cfg.nvs = [...S.seguidas].sort();
+      await Promise.race([S.db.doc("seguimiento/config").set({ ...S.cfg, actualizado: new Date().toISOString() }), new Promise((_, r) => setTimeout(() => r({ code: "sin respuesta" }), 12000))]);
+      estDest("✓ Guardado " + hhmm(Date.now()), "ok-t"); return true;
+    } catch (x) { const t = "No se pudo guardar" + (x && x.code ? ` (${x.code})` : "") + ". Probá de nuevo."; estDest(t, "err"); toast(t); return false; }
+  }
+  async function probar(mails, b) {
+    if (!mails.length) return;
+    if (!S.mcp) {
+      if (!BUZON) return;
+      if (b) b.disabled = true;
+      if (await pedir("prueba", mails)) toast(`Pedido el mail de prueba para ${mails.length === 1 ? mails[0] : mails.length + " mails"}. El agente lo manda en su próxima revisión (hasta 1 hora).`);
+      if (b) setTimeout(() => { b.disabled = false; }, 60e3);
+      return;
+    }
+    if (b) b.disabled = true;
+    toast("Pidiendo el mail de prueba…");
+    try {
+      await S.mcp.callTool("Claude Code Remote", "fire_trigger", { trigger_id: TRIGGER, text: "MAIL DE PRUEBA pedido desde Ajustes de la página «Seguimiento de NV». Esta vez NO leas el sistema, NO armes ni guardes un informe y NO cambies nada de la página ni de su base. Solo mandá UN mail de prueba, por el mismo medio que usás para el informe, a estos destinatarios y a nadie más: " + mails.join(", ") + ". Asunto: «Seguimiento de NV · mail de prueba». Cuerpo: aclará que es una prueba y mostrá, como ejemplo, el formato del informe con el último informe guardado." }, { cache: false });
+      toast(`✓ Prueba pedida para ${mails.length === 1 ? mails[0] : mails.length + " mails"}. Llega en unos minutos.`);
+    } catch (x) {
+      const c = x && x.code;
+      toast(c === "server_unavailable" || c === "upstream_error" || c === "cancelled" ? "No se sabe si salió. Esperá unos minutos antes de volver a probar."
+        : ({ not_in_manifest: "Falta dar permiso a la página.", not_granted: "Falta dar permiso a la página.", approval_required: "Hace falta aprobar el permiso en claude.ai.", server_not_connected: "Falta conectar «Claude Code Remote» en claude.ai.", tool_error: "No se pudo. Solo lo puede pedir quien creó la tarea." })[c] || "No se pudo pedir el mail de prueba.");
+    }
+    if (b) setTimeout(() => { b.disabled = false; }, 60e3);
+  }
+  const yaEsta = (m, salvo) => mailsCfg().some((x, i) => i !== salvo && x.toLowerCase() === m.toLowerCase());
+  const agregarSeguro = () => agregarMail().catch(x => estDest("No se pudo agregar: " + ((x && x.message) || x), "err"));
+  app.addEventListener("click", e => { if (e.target.closest("#dAgregar")) agregarSeguro(); });
+  app.addEventListener("keydown", e => { if (e.target.id === "dNuevo" && e.key === "Enter") { e.preventDefault(); agregarSeguro(); } });
+  async function agregarMail() {
+    const inp = $("#dNuevo"), m = inp.value.trim();
+    if (!m) return inp.focus();
+    if (!okMail(m)) return toast("Ese mail no parece válido: " + m);
+    if (yaEsta(m)) return toast("Ese mail ya está en la lista.");
+    mailsCfg().push(m); if (!(await guardarCfg())) { mailsCfg().pop(); return; }
+    pintarDest(); $("#dNuevo")?.focus();
+    toast("Agregado: " + m, (S.mcp || (BUZON && S.db)) ? "Mandar prueba" : "", () => probar([m]));
+  }
+  app.addEventListener("keydown", e => {
+    if (e.target.id !== "dEdit") return;
+    if (e.key === "Enter") { e.preventDefault(); $("[data-dok]")?.click(); } else if (e.key === "Escape") { S.edit = -1; pintarDest(); }
+  });
+  app.addEventListener("change", async e => {
+    if (e.target.id === "cDejar") {
+      const on = e.target.checked; S.cfg.dejar_completadas = on;
+      if (!(await guardarCfg())) { S.cfg.dejar_completadas = !on; e.target.checked = !on; return; }
+      return toast(on ? "✓ Las NV completadas se van a dejar de seguir solas." : "✓ Las NV completadas se siguen hasta que las saques vos.");
+    }
+    if (e.target.id !== "cActivo") return;
+    const on = e.target.checked;
+    if (on && !mailsCfg().length) { e.target.checked = false; toast("Primero agregá al menos un mail."); $("#dNuevo")?.focus(); return; }
+    S.cfg.envio.activo = on; if (!(await guardarCfg())) { S.cfg.envio.activo = !on; e.target.checked = !on; return; }
+    pintarDest(); toast(on ? "Envío por mail activado." : "Envío por mail desactivado.");
+  });
   app.addEventListener("click", async e => {
-    const b = e.target.closest("button"); if (!b || b.id !== "cGuardar") return;
-    const st = t => { $("#cEstado").textContent = t; };
-    const mails = $("#cMails").value.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean), malos = mails.filter(m => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m));
+    const b = e.target.closest("button"); if (!b) return;
+    const ms = mailsCfg();
+    if (b.dataset.dprueba !== undefined) return probar([ms[+b.dataset.dprueba]], b);
+    if (b.id === "dPruebaTodos") return probar([...ms], b);
+    if (b.dataset.dedit !== undefined) { S.edit = +b.dataset.dedit; return pintarDest(); }
+    if (b.dataset.dno) { S.edit = -1; return pintarDest(); }
+    if (b.dataset.dok !== undefined) {
+      const i = +b.dataset.dok, viejo = ms[i], m = $("#dEdit").value.trim();
+      if (!okMail(m)) return toast("Ese mail no parece válido: " + m);
+      if (yaEsta(m, i)) return toast("Ese mail ya está en la lista.");
+      if (m === viejo) { S.edit = -1; return pintarDest(); }
+      ms[i] = m; if (!(await guardarCfg())) { ms[i] = viejo; return; }
+      S.edit = -1; pintarDest();
+      return toast("Cambiado a " + m, (S.mcp || (BUZON && S.db)) ? "Mandar prueba" : "", () => probar([m]));
+    }
+    if (b.dataset.ddel !== undefined) {
+      const i = +b.dataset.ddel, m = ms[i]; ms.splice(i, 1);
+      if (!(await guardarCfg())) { ms.splice(i, 0, m); return; }
+      S.edit = -1; pintarDest();
+      return toast("Eliminado: " + m, "Deshacer", async () => { mailsCfg().splice(i, 0, m); await guardarCfg(); pintarDest(); });
+    }
+    if (b.id !== "cGuardar") return;
+    const st = (t, ok) => { const el = $("#cEstado"); el.className = ok ? "ok-t" : "err"; el.textContent = t; };
     const dias = [...app.querySelectorAll("input[data-dia]:checked")].map(x => +x.dataset.dia), hora = $("#cHora").value || "08:30";
-    if (malos.length) return st("Revisá estos mails: " + malos.join(", "));
     if (!dias.length) return st("Elegí al menos un día.");
-    if ($("#cActivo").checked && !mails.length) return st("Escribí al menos un destinatario o desactivá el envío.");
-    if (!S.db) return st("Esta vista no puede guardar: abrí la página desde claude.ai.");
-    S.cfg.dejar_completadas = $("#cDejar").checked; S.cfg.envio = { activo: $("#cActivo").checked, mails, dias, hora, cron: cronDe({ dias, hora }) };
-    b.disabled = true; st("Guardando…");
-    try { S.cfg.nvs = [...S.seguidas].sort(); await S.db.doc("seguimiento/config").set({ ...S.cfg, actualizado: new Date().toISOString() }); }
-    catch (x) { b.disabled = false; return st("No se pudo guardar: " + (x.message || x.code)); }
-    let aviso = "Guardado.";
-    if (S.mcp) {
-      try { await S.mcp.callTool("Claude Code Remote", "update_trigger", { trigger_id: TRIGGER, cron_expression: S.cfg.envio.cron }); aviso += " Horario aplicado a la tarea programada."; }
-      catch (x) { aviso += " El horario se aplica en la próxima corrida de la tarea (" + (x.code || "sin acceso a la tarea desde acá") + ")."; }
-    } else aviso += " El horario se aplica en la próxima corrida de la tarea.";
-    b.disabled = false; st(aviso);
+    if (hora < "07:00") return st("Elegí una hora desde las 7:00.");
+    if (!S.db) return st("Para guardar, abrí la página desde claude.ai.");
+    S.cfg.dejar_completadas = $("#cDejar").checked; S.cfg.envio = { ...S.cfg.envio, dias, hora, cron: cronDe({ dias, hora }) };
+    b.disabled = true; st("Guardando…", true);
+    const ok = await guardarCfg();
+    if (!ok) { b.disabled = false; return st("No se pudo guardar. Probá de nuevo."); }
+    if (S.mcp) { try { await S.mcp.callTool("Claude Code Remote", "update_trigger", { trigger_id: TRIGGER, cron_expression: S.cfg.envio.cron }); } catch (x) { /* se aplica en la próxima corrida de la tarea */ } }
+    b.disabled = false; st("✓ Guardado", true);
   });
 
   // ---------------------------------------------------------------- Chat (Claude con la cuenta de quien mira; consulta los datos con herramientas)
@@ -621,52 +1197,57 @@ Tenés herramientas que consultan los datos leídos del sistema de gestión el $
 El usuario sigue ${S.seguidas.size} NV (${[...S.seguidas].slice(0, 40).join(", ") || "ninguna"}).
 Formato: fechas DD-MM-AAAA; números con punto de miles y coma decimal (1.234,56); importes sin IVA y siempre con su moneda (no sumes monedas distintas). Las SC y OC con vínculo «material de la fórmula» son solo posibles: aclaralo. Citá los números de NV, SC, OC y remito que uses.`;
   function renderChat() {
-    if (!S.sample) { app.innerHTML = `<div class="vacio"><b>El chat funciona dentro de claude.ai.</b><span>Abrí la página desde claude.ai para preguntarle a Claude sobre los datos.</span></div>`; return; }
-    app.innerHTML = `<section class="chat"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline"><h2>Preguntale a Claude</h2><button id="limpiarChat">Conversación nueva</button></div>
-      <p class="small mute">Consulta los datos del sistema al ${esc(S.D.leido)} con tu cuenta de Claude. Cada pregunta usa tu límite de uso.</p>
-      <div class="msgs" id="msgs">${S.turnos.map((t, k) => t.role === "user" ? `<div class="msg u">${esc(t.content)}</div>` : `<div class="msg a">${esc(t.content)}</div>${btnVoz("msg" + k)}`).join("") || `<div class="sug">${["¿Qué OC tiene pendientes de recibir la NV 471 de ITT?", "¿Cuánto vendió cada vendedor este año, por moneda?", "¿Cuál fue el último precio de compra de una brida WN 4\" 300?", "¿Qué NV de Taval están pendientes de entrega?"].map(s => `<button data-sug="${esc(s)}">${esc(s)}</button>`).join("")}</div>`}</div>
-      <label for="preg" class="small mute">Tu pregunta</label><textarea id="preg" placeholder="Por ejemplo: ¿qué SC de la NV 501 todavía no tienen OC?">${esc(S.borrador || "")}</textarea>
-      <div class="barra"><button class="prim" id="enviar">Preguntar</button>${S.dict ? `<button type="button" id="mic" aria-pressed="false">🎤 Dictar</button>` : ""}<button id="parar" hidden>Detener</button><span class="estado" id="chatEstado"></span></div></section>`;
-    $("#preg").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) preguntar(); });
+    if (!S.sample) { app.innerHTML = `<div class="vacio"><b>El chat funciona dentro de claude.ai.</b></div>`; return; }
+    app.innerHTML = `<section class="chat"><div class="card-h"><h2>Preguntale a Claude</h2>${S.turnos.length ? `<button type="button" id="limpiarChat">Conversación nueva</button>` : ""}</div>
+      <div class="msgs" id="msgs">${S.turnos.map((t, k) => t.role === "user" ? `<div class="msg u">${esc(t.content)}</div>` : `<div class="msg a">${esc(t.content)}</div>${btnVoz("msg" + k)}`).join("") || `<div class="sug">${["¿Qué OC tiene pendientes de recibir la NV 471 de ITT?", "¿Cuánto vendió cada vendedor este año, por moneda?", "¿Cuál fue el último precio de compra de una brida WN 4\" 300?", "¿Qué NV de Taval están pendientes de entrega?"].map(s => `<button type="button" data-sug="${esc(s)}">${esc(s)}</button>`).join("")}</div>`}</div>
+      <div class="composer"><textarea id="preg" aria-label="Tu pregunta" placeholder="Escribí o dictá tu pregunta…">${esc(S.borrador || "")}</textarea>
+        <div class="row"><span class="estado" id="chatEstado"></span>${S.dict ? `<button type="button" data-mic="preg" class="mic" aria-pressed="false">${SVG.mic}Dictar</button>` : ""}<button type="button" id="parar" hidden>Detener</button><button type="button" class="prim" id="enviar">${SVG.send}Preguntar</button></div></div></section>`;
+    $("#preg").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey || (!e.shiftKey && matchMedia("(pointer:fine)").matches))) { e.preventDefault(); preguntar(); } });
     $("#preg").addEventListener("input", e => { S.borrador = e.target.value; recordar(); });
   }
-  const ERR = { not_granted: "No se dio permiso para usar Claude en esta página.", rate_limited: "Se llegó al límite de uso por ahora: probá en unos minutos.", cancelled: "Detenido.", prompt_too_large: "La conversación quedó muy larga: empezá una nueva.", tools_unavailable: "Claude no puede usar las herramientas de la página en esta vista." };
+  const ERR = { not_granted: "Falta dar permiso para usar Claude en esta página.", rate_limited: "Se llegó al límite de uso por ahora. Probá en unos minutos.", cancelled: "Detenido.", prompt_too_large: "La conversación quedó muy larga. Empezá una nueva.", tools_unavailable: "Desde esta vista Claude no puede consultar los datos." };
   async function preguntar() {
     const box = $("#preg"), q = box.value.trim(); if (!q || S.ocupado) return;
     S.ocupado = true; box.value = ""; S.borrador = ""; recordar(); S.turnos.push({ role: "user", content: q });
     const msgs = $("#msgs"); if (msgs.querySelector(".sug")) msgs.innerHTML = "";
-    msgs.insertAdjacentHTML("beforeend", `<div class="msg u">${esc(q)}</div><div class="msg t" id="traza"></div><div class="msg a" id="resp">Pensando…</div>`);
+    msgs.insertAdjacentHTML("beforeend", `<div class="msg u">${esc(q)}</div><div class="msg t" id="traza"></div><div class="msg a" id="resp"><span class="pensando">Pensando</span></div>`);
     $("#enviar").disabled = true; $("#parar").hidden = false; S.ctl = new AbortController();
-    const t0 = Date.now(), reloj = setInterval(() => { if (resp.textContent.startsWith("Pensando")) { const seg = Math.round((Date.now() - t0) / 1000); resp.textContent = `Pensando… ${seg} s (con consultas a los datos puede tardar hasta un minuto)` + (seg >= 20 ? ". La primera vez, claude.ai pide permiso para usar Claude en esta página: fijate si hay un cartel para aceptar." : ""); } }, 1000);
-    const traza = $("#traza"), resp = $("#resp"), conTraza = HERR.map(h => ({ ...h, execute: (i, c) => { traza.textContent = "Consultando: " + h.name.replace(/_/g, " ") + "…"; return h.execute(i, c); } }));
+    const traza = $("#traza"), resp = $("#resp"), t0 = Date.now(); let llego = false;
+    const reloj = setInterval(() => { if (!llego && Date.now() - t0 > 25000) traza.textContent = "Si aparece un cartel pidiendo permiso, aceptalo."; }, 1000);
+    const conTraza = HERR.map(h => ({ ...h, execute: (i, c) => { traza.textContent = "Consultando " + h.name.replace(/_/g, " ") + "…"; return h.execute(i, c); } }));
     try {
       let hist = S.turnos.slice(-12); while (hist.length && hist[0].role !== "user") hist = hist.slice(1);
-      const { text } = await S.sample([{ role: "user", content: REGLAS() }, { role: "assistant", content: "Entendido." }, ...hist], { tools: conTraza, cache: false, signal: S.ctl.signal, onText: ({ text }) => { resp.textContent = text; } });
+      const { text } = await S.sample([{ role: "user", content: REGLAS() }, { role: "assistant", content: "Entendido." }, ...hist], { tools: conTraza, cache: false, signal: S.ctl.signal, onText: ({ text }) => { llego = true; resp.textContent = text; } });
       resp.textContent = text; S.turnos.push({ role: "assistant", content: text }); recordar();
       if (S.tts) resp.insertAdjacentHTML("afterend", btnVoz("msg" + (S.turnos.length - 1)));
-    } catch (e) { resp.textContent = (e.text ? e.text + "\n\n" : "") + (ERR[e.code] || "No se pudo responder.") + `\n[código: ${e.code || "sin código"}${e.message ? " · " + String(e.message).slice(0, 200) : ""}]`; S.turnos.pop(); }
+      if (S.turnos.length === 2) { const h = app.querySelector(".chat .card-h"); if (h && !$("#limpiarChat")) h.insertAdjacentHTML("beforeend", `<button type="button" id="limpiarChat">Conversación nueva</button>`); }
+    } catch (e) { resp.textContent = (e.text ? e.text + "\n\n" : "") + (ERR[e.code] || "No se pudo responder. Probá de nuevo."); resp.title = "código: " + (e.code || "sin código"); S.turnos.pop(); }
     finally { clearInterval(reloj); traza.remove(); resp.removeAttribute("id"); S.ocupado = false; $("#enviar").disabled = false; $("#parar").hidden = true; }
   }
 
   if (!location.hash && S.ultimaVista && VISTAS.includes(S.ultimaVista) && S.ultimaVista !== "monitoreo") history.replaceState(null, "", "#" + S.ultimaVista);
-  // dictado: el micrófono escribe en la caja de la pregunta (start() tiene que llamarse en el mismo clic, sin esperar nada antes)
+  // dictado: el micrófono escribe en la caja elegida (buscador o pregunta); start() tiene que llamarse en el mismo clic
   if (S.dict) {
-    let base = "";
-    S.dict.onPartial(({ text }) => { const box = $("#preg"); if (box) box.value = (base + " " + text).trim(); });
-    S.dict.onFinal(({ text }) => { base = (base + " " + text).trim(); const box = $("#preg"); if (box) box.value = base; });
+    let base = "", destino = "preg";
+    const escribir = v => { const box = $("#" + destino); if (!box) return; box.value = v; box.dispatchEvent(new Event("input", { bubbles: true })); };
+    S.dict.onPartial(({ text }) => escribir((base + " " + text).trim()));
+    S.dict.onFinal(({ text }) => { base = (base + " " + text).trim(); escribir(base); });
     S.dict.onState(({ state, reason }) => {
-      const m = $("#mic"), oyendo = state === "listening" || state === "starting";
-      if (m) { m.textContent = oyendo ? "■ Terminar dictado" : "🎤 Dictar"; m.setAttribute("aria-pressed", String(oyendo)); }
-      const st = $("#chatEstado"); if (st) st.textContent = oyendo ? "Escuchando…" : reason === "not_granted" ? "No se dio permiso para usar el micrófono." : "";
+      const oyendo = state === "listening" || state === "starting";
+      document.querySelectorAll("[data-mic]").forEach(m => { const yo = oyendo && m.dataset.mic === destino; m.setAttribute("aria-pressed", String(yo)); if (m.dataset.mic === "preg") m.innerHTML = yo ? "■ Terminar" : SVG.mic + "Dictar"; });
+      const st = $("#chatEstado"); if (st) st.textContent = oyendo && destino === "preg" ? "Escuchando…" : "";
+      if (reason === "not_granted") toast("Falta dar permiso para usar el micrófono.");
     });
     app.addEventListener("click", e => {
-      const m = e.target.closest("#mic"); if (!m) return;
+      const m = e.target.closest("[data-mic]"); if (!m) return;
       if (m.getAttribute("aria-pressed") === "true") { S.dict.stop().catch(() => {}); return; }
-      base = ($("#preg")?.value || "").trim();
-      S.dict.start().catch(x => { const st = $("#chatEstado"); if (st) st.textContent = x && x.code === "not_granted" ? "No se dio permiso para usar el micrófono." : "No se pudo usar el micrófono acá."; });
+      destino = m.dataset.mic; base = ($("#" + destino)?.value || "").trim();
+      S.dict.start().catch(x => toast(x && x.code === "not_granted" ? "Falta dar permiso para usar el micrófono." : "No se pudo usar el micrófono acá."));
     });
   }
 
   render();
 })();
 </script>
+
+</body></html>
