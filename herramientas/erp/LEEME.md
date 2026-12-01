@@ -68,6 +68,21 @@ Pedido de Matías: tener la base de ITT y de Taval accesible desde cualquier lad
 - **Configuración de GitHub Pages (una vez):** Settings → Pages → Source: *Deploy from a branch*, Branch `datos-erp`, `/ (root)`.
 - El artefacto de claude.ai publicado antes (https://claude.ai/artifact/1G1y9kwhCudwVhq6TBkgEW) quedó viejo y no se usa.
 
+## Seguimiento de NV (01-12-2026)
+
+- **Página:** https://claude.ai/artifact/8fDmPLRJ4DkhvCTQWe1w2L, fuente en `seguimiento/pagina.html`. Es privada. Es un artefacto a pedido de Matías, porque necesita la base de la página y el chat con su suscripción de Claude; la planilla de GitHub Pages sigue igual.
+  - **Monitoreo:** filtros de selección múltiple (empresa, vendedor, cliente, entrega) y casilla «Seguir» por NV. Se guarda en la base de la página: `seguimiento/config` → `{nvs: ["ITT|471", ...]}`.
+  - **Informes:** colección `informes/<AAAA-MM-DD>`.
+  - **Chat:** capacidad `sample`, con herramientas que consultan los datos (buscar_nv, detalle_nv, buscar_compras, precio_articulo, ventas_agrupadas, informes_recientes).
+  - **Datos:** `erp.json`, archivo publicado junto a la página (lo arma `seguimiento.py json`).
+- **Historial:** `historial.py` guarda cada lectura en la rama `erp-historial` (`ultima/` y `cambios/<fecha>.json`, con altas, bajas y cambios campo por campo, sin IA). Lo que sale del período leído no cuenta como baja. Primera foto: 01-12-2026 09:01.
+- **Vínculos de una NV:** `seguimiento.py` → `vinculos`; la página aplica las mismas reglas.
+  - **Seguros:** centro de costo que empieza con «NV-» (en ITT es NV-OP, p. ej. 471-1218), «NV n» en el comentario, la OP de la NV en el comentario, o la OC que cita una SC vinculada.
+  - **Posible:** material de la fórmula de la NV, comprado desde la fecha de la NV.
+  - **Taval** no usa el centro de costo por NV, así que ahí casi todo el vínculo es por material.
+- **Informe diario:** tarea programada `trig_01QFZoHWdLEWagE1gF5YfdPy` «Seguimiento de NV: informe diario», a las 08:27 (Buenos Aires), en una sesión nueva. Sigue `seguimiento/tarea_diaria.md`: historial → config de la página → `seguimiento.py informe` → resumen corto → `informes/<fecha>` → republica `erp.json`. El primer informe sale cuando haya dos lecturas para comparar.
+- **Cambios en la página:** editar `seguimiento/pagina.html`, probarla localmente (servir la carpeta con `erp.json` y Playwright) y republicar con `url` y `files` {erp.json}. Sin `capabilities`, se conservan db y sample. Si cambian las reglas de vínculo, cambiar las dos copias (Python y página).
+
 ## Ajustes (arriba de `cruce_erp.ps1`)
 
 - `$EMPRESAS`: las bases que se leen.

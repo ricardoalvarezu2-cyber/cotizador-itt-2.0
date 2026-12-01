@@ -1,0 +1,405 @@
+<title>Seguimiento de NV</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: mesa de control de obras — barra con pestañas, filtros arriba, tabla de NV que se despliega; informes como parte diario. */
+:root{
+  --bg:#f6f6f3; --panel:#ffffff; --ink:#1d2327; --mute:#5b6670; --line:#d9dcd7; --soft:#eceee9;
+  --accent:#1f5f7a; --accent-ink:#ffffff; --accent-soft:#dcebf2;
+  --ok:#2d7a46; --ok-soft:#dff0e3; --warn:#8a5a00; --warn-soft:#fbefd2; --bad:#a3392f; --bad-soft:#f7e0dc;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#141a1e; --panel:#1b2328; --ink:#e4e9ec; --mute:#a3b0b9; --line:#34414a; --soft:#222c33;
+  --accent:#7cc0de; --accent-ink:#0b1a22; --accent-soft:#1c3644;
+  --ok:#7fcf98; --ok-soft:#173326; --warn:#e6b65c; --warn-soft:#3a2d12; --bad:#f08a7f; --bad-soft:#3d1f1b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141a1e; --panel:#1b2328; --ink:#e4e9ec; --mute:#a3b0b9; --line:#34414a; --soft:#222c33;
+  --accent:#7cc0de; --accent-ink:#0b1a22; --accent-soft:#1c3644;
+  --ok:#7fcf98; --ok-soft:#173326; --warn:#e6b65c; --warn-soft:#3a2d12; --bad:#f08a7f; --bad-soft:#3d1f1b; color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--f-body)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--panel)}
+.wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));max-width:1400px;margin:0 auto}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--panel);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding-block:10px}
+h1{font-size:19px;font-weight:600;margin:0;letter-spacing:.01em}
+.datos{font:12.5px var(--f-mono);color:var(--mute)}
+nav{display:flex;gap:4px;margin-left:auto}
+nav a{color:var(--mute);text-decoration:none;font-weight:500;padding:8px 12px;border-radius:6px}
+nav a[aria-current="page"]{background:var(--accent);color:var(--accent-ink)}
+nav a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{padding-block:20px 60px;display:flex;flex-direction:column;gap:16px}
+h2{font-size:17px;font-weight:600;margin:0;text-wrap:balance}
+p{margin:0;max-width:75ch}
+.mute{color:var(--mute)} .small{font-size:13px}
+.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+button{font:500 14px var(--f-body);border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:8px 14px;border-radius:6px;cursor:pointer;min-height:40px}
+button:hover{border-color:var(--accent)}
+button.prim{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button:disabled{opacity:.5;cursor:default}
+input[type=search],textarea{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:40px}
+.barra{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.barra .q{flex:1 1 240px;display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--mute)}
+.chk{display:flex;align-items:center;gap:6px;font-size:14px;min-height:40px}
+/* selección múltiple */
+.ms{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--mute);position:relative}
+.ms summary{list-style:none;min-height:40px;display:flex;align-items:center;padding:0 30px 0 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font-size:14px;min-width:130px;max-width:240px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}
+.ms summary::-webkit-details-marker{display:none}
+.ms summary::after{content:"\25BE";position:absolute;right:10px;color:var(--mute)}
+.ms summary.on{border-color:var(--accent);background:var(--accent-soft);font-weight:500}
+.mspop{position:absolute;z-index:30;top:calc(100% + 4px);left:0;background:var(--panel);border:1px solid var(--accent);border-radius:8px;padding:8px;width:max-content;min-width:240px;max-width:min(420px,90vw);box-shadow:0 8px 28px rgb(0 0 0 / .18)}
+.mspop input{width:100%;min-height:36px}
+.msbar{display:flex;gap:6px;margin:6px 0} .msbar button{min-height:32px;font-size:12.5px;padding:0 10px}
+.mslist{max-height:300px;overflow:auto;display:flex;flex-direction:column}
+.mslist label{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink);padding:5px 4px;cursor:pointer}
+.mslist input{width:17px;height:17px;flex:none}
+/* tabla */
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{font-size:12px;font-weight:600;color:var(--mute);text-align:left;padding:10px 10px;border-bottom:1px solid var(--line);background:var(--soft);white-space:nowrap;position:sticky;top:0}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+tr.seg td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+td.n,th.n{text-align:right}
+.abrir{border:0;background:none;padding:0;min-height:0;font:inherit;color:var(--ink);text-align:left;display:flex;gap:6px;align-items:flex-start;cursor:pointer}
+.abrir .fl{color:var(--mute);width:12px;flex:none}
+tr.det td{background:var(--bg);padding:12px 14px 18px 34px}
+.det-grid{display:flex;flex-direction:column;gap:14px}
+.det h3{font-size:13px;font-weight:600;margin:0 0 6px;color:var(--mute);letter-spacing:.03em;text-transform:uppercase}
+.det table{font-size:13px} .det td,.det th{padding:6px 8px}
+.pill{display:inline-block;font:600 11.5px/1.3 var(--f-body);padding:2px 8px;border-radius:999px;white-space:nowrap}
+.p-ok{background:var(--ok-soft);color:var(--ok)} .p-warn{background:var(--warn-soft);color:var(--warn)} .p-bad{background:var(--bad-soft);color:var(--bad)} .p-info{background:var(--accent-soft);color:var(--accent)}
+.estado{font-size:13px;color:var(--mute)}
+.vacio{border:1.5px dashed var(--line);border-radius:8px;padding:28px 18px;text-align:center;color:var(--mute);display:flex;flex-direction:column;gap:8px;align-items:center}
+/* informes */
+.inf-lista{display:flex;flex-wrap:wrap;gap:6px}
+.inf-lista button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.inf{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px 18px;display:flex;flex-direction:column;gap:14px}
+.inf-nv{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:12px}
+.inf-nv ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.inf-nv li{display:grid;grid-template-columns:auto auto 1fr;gap:8px;align-items:baseline}
+@media (max-width:640px){.inf-nv li{grid-template-columns:auto 1fr}.inf-nv li .t{grid-column:1/-1}}
+/* chat */
+.chat{display:flex;flex-direction:column;gap:12px;max-width:900px}
+.msgs{display:flex;flex-direction:column;gap:10px;min-height:200px}
+.msg{padding:10px 12px;border-radius:8px;max-width:92%;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+.msg.u{align-self:flex-end;background:var(--accent-soft)}
+.msg.a{align-self:flex-start;background:var(--panel);border:1px solid var(--line)}
+.msg.t{align-self:flex-start;font:12px var(--f-mono);color:var(--mute);padding:2px 4px}
+.chat textarea{width:100%;min-height:80px;resize:vertical}
+.sug{display:flex;flex-wrap:wrap;gap:6px} .sug button{font-size:13px;min-height:34px}
+@media (prefers-reduced-motion:no-preference){button,nav a{transition:background .12s,border-color .12s}}
+</style>
+
+<header><div class="wrap">
+  <h1>Seguimiento de NV</h1>
+  <span class="datos" id="datos">cargando datos del sistema…</span>
+  <nav aria-label="Secciones"><a href="#monitoreo" id="n-monitoreo">Monitoreo</a><a href="#informes" id="n-informes">Informes</a><a href="#chat" id="n-chat">Chat</a></nav>
+</div></header>
+<main class="wrap" id="app"><div class="vacio">Cargando las NV, compras y fórmulas de ITT y Taval…</div></main>
+
+<script>
+(async function () {
+  const $ = s => document.querySelector(s), app = $("#app");
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const norm = s => String(s ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const F = f => { const p = String(f || "").split("-"); return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : (f || ""); };
+  const N = (v, d = 2) => { const x = Number(v); if (!isFinite(x)) return v ?? ""; const [e, f] = Math.abs(x).toFixed(d).split("."); return (x < 0 ? "-" : "") + e.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + (d ? "," + f : ""); };
+  const Ng = v => N(v).replace(/,00$/, "");
+  const nv0 = v => String(parseInt(v, 10) || 0);
+  const S = { D: null, nvs: [], seguidas: new Set(), f: { q: "", soloSeg: false, emp: [], ven: [], cli: [], ent: [] }, abiertas: new Set(), db: null, informes: [], infSel: null, turnos: [], sample: null };
+
+  // ---------------------------------------------------------------- datos (erp.json, lo arma herramientas/erp/seguimiento.py)
+  try { S.D = await (await fetch("erp.json")).json(); }
+  catch (e) { app.innerHTML = `<div class="vacio"><b>No se pudieron cargar los datos del sistema.</b><span>Recargá la página. Si sigue, avisale a Claude.</span></div>`; return; }
+  const tabla = (emp, k) => {
+    const t = S.D.emp[emp]?.[k]; if (!t) return [];
+    if (t.rows) return t.rows;
+    const enc = t.enc; t.rows = t.tsv.split("\n").filter(Boolean).map(l => { const c = l.split("\t"), o = {}; enc.forEach((h, i) => o[h] = c[i] ?? ""); return o; });
+    return t.rows;
+  };
+  const EMPS = Object.keys(S.D.emp);
+  $("#datos").textContent = "Datos del sistema al " + S.D.leido;
+
+  // NV agrupadas (empresa + número)
+  const idxNV = new Map();
+  for (const emp of EMPS) {
+    const rem = new Map(), fac = new Map(), conF = new Set(tabla(emp, "fl").map(r => r.Producto.toUpperCase()));
+    for (const r of tabla(emp, "rcl")) (rem.get(r.Id_renglon_NV) || rem.set(r.Id_renglon_NV, []).get(r.Id_renglon_NV)).push(r);
+    for (const r of tabla(emp, "fcl")) (fac.get(r.Id_renglon_NV) || fac.set(r.Id_renglon_NV, []).get(r.Id_renglon_NV)).push(r);
+    for (const r of tabla(emp, "vt")) {
+      const k = emp + "|" + nv0(r.N_NV);
+      let n = idxNV.get(k);
+      if (!n) { n = { clave: k, emp, nv: nv0(r.N_NV), fecha: r.Fecha, cliente: r.Cliente, vendedor: r.Vendedor || "(sin dato)", ren: [] }; idxNV.set(k, n); S.nvs.push(n); }
+      if (r.Fecha && r.Fecha < n.fecha) n.fecha = r.Fecha;
+      r._rem = rem.get(r.Id_renglon) || []; r._fac = fac.get(r.Id_renglon) || []; r._f = conF.has(r.Codigo.toUpperCase());
+      n.ren.push(r);
+    }
+  }
+  for (const n of S.nvs) {
+    const c = n.ren.reduce((a, r) => a + (+r.Cantidad || 0), 0), e = n.ren.reduce((a, r) => a + Math.min(+r.Entregado || 0, +r.Cantidad || 0), 0);
+    n.entrega = !c ? "Sin cantidad" : e >= c ? "Entregada" : e > 0 ? "Entrega parcial" : "Pendiente";
+    n.facturada = n.ren.some(r => r._fac.length);
+    n.formulas = n.ren.filter(r => r._f).length;
+    n.desc = n.ren.map(r => r.Descripcion).filter(Boolean)[0] || "";
+  }
+  S.nvs.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || +b.nv - +a.nv);
+
+  // ---------------------------------------------------------------- vínculos de una NV (mismas reglas que herramientas/erp/seguimiento.py → vinculos)
+  const FUERTES = ["centro de costo", "comentario", "OP", "SC"];
+  function scsCitadas(t) {
+    const out = new Set(), re = /(?:SC|NV)\s*([\d\s,y\-]+)/gi; let m;
+    while ((m = re.exec(t || ""))) { let base = null; for (const n of m[1].match(/\d+/g) || []) {
+      if (n.length === 4 && n[0] === "2") { base = n; out.add(n); } else if (n.length === 2 && base && +(base.slice(0, 2) + n) > +base) out.add(base.slice(0, 2) + n); else if (n.length === 4) break; } }
+    return out;
+  }
+  const cacheV = new Map();
+  function vinculos(n) {
+    if (cacheV.has(n.clave)) return cacheV.get(n.clave);
+    const emp = n.emp, nv = n.nv, fecha = n.fecha || "";
+    const productos = new Set(n.ren.map(r => r.Codigo.toUpperCase()).filter(Boolean));
+    const fl = tabla(emp, "fl").filter(r => productos.has(r.Producto.toUpperCase()));
+    const comp = new Set(fl.map(r => r.Componente.toUpperCase()));
+    const rxCC = new RegExp("^0*" + nv + "\\s*-"), rxNV = new RegExp("\\bNV\\s*0*" + nv + "\\b", "i");
+    const ops = new Set();
+    for (const r of [...tabla(emp, "sc"), ...tabla(emp, "oc")]) { const m = String(r.Centro_costo || "").match(new RegExp("^0*" + nv + "\\s*-\\s*(\\d{3,5})")); if (m) ops.add(m[1]); }
+    const rxOP = ops.size ? new RegExp("\\bOP\\b[^A-Za-z]{0,30}?\\b(" + [...ops].sort().join("|") + ")\\b", "i") : null;
+    const por = (r, t) => rxCC.test(r.Centro_costo || "") ? "centro de costo" : rxNV.test(t) ? "comentario" : rxOP && rxOP.test(t) ? "OP" : "";
+    const sc = [], scsN = new Set();
+    for (const r of tabla(emp, "sc")) {
+      let v = por(r, r.Comentario);
+      if (!v && comp.has(r.Codigo.toUpperCase()) && r.Fecha >= fecha) v = "material de la fórmula";
+      if (v) { sc.push({ r, v }); if (FUERTES.includes(v)) scsN.add(nv0(r.N_SC)); }
+    }
+    const oc = [];
+    for (const r of tabla(emp, "oc")) {
+      const t = r.Comentario + " " + r.Comentario_renglon;
+      let v = por(r, t);
+      if (!v && [...scsCitadas(t)].some(x => scsN.has(x))) v = "SC";
+      if (!v && comp.has(r.Codigo.toUpperCase()) && r.Fecha >= fecha) v = "material de la fórmula";
+      if (v) oc.push({ r, v });
+    }
+    const recep = new Map(); for (const r of tabla(emp, "rem")) (recep.get(r.Id_renglon_OC) || recep.set(r.Id_renglon_OC, []).get(r.Id_renglon_OC)).push(r);
+    const out = { sc, oc, comp: comp.size, ops: [...ops], productos: productos.size, recep };
+    cacheV.set(n.clave, out); return out;
+  }
+
+  // ---------------------------------------------------------------- base de la página (seguidas e informes)
+  const usar = n => window.claude?.use ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
+  [S.db, S.sample] = await Promise.all([usar("db"), usar("sample")]);
+  let guardadoT = null, estadoGuardado = "";
+  if (S.db) {
+    try { const c = await S.db.doc("seguimiento/config").get(); if (c.exists) S.seguidas = new Set(c.data().nvs || []); } catch (e) { estadoGuardado = "No se pudo leer qué NV seguís: " + (e.message || e.code); }
+    S.db.collection("informes").onSnapshot(sn => {
+      S.informes = sn.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+      if (vista() === "informes") render();
+    }, () => {});
+  } else estadoGuardado = "Esta vista no puede guardar: abrí la página desde claude.ai para guardar qué NV seguís.";
+  function guardar() {
+    if (!S.db) return;
+    clearTimeout(guardadoT); marcar("Guardando…");
+    guardadoT = setTimeout(async () => {
+      try { await S.db.doc("seguimiento/config").set({ nvs: [...S.seguidas].sort(), actualizado: new Date().toISOString() }); marcar(`Guardado · seguís ${S.seguidas.size} NV`); }
+      catch (e) { marcar("No se pudo guardar: " + (e.message || e.code) + ". Tocá de nuevo para reintentar."); }
+    }, 600);
+  }
+  const marcar = t => { estadoGuardado = t; const el = $("#guardado"); if (el) el.textContent = t; };
+
+  // ---------------------------------------------------------------- navegación
+  const vista = () => ["monitoreo", "informes", "chat"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "monitoreo";
+  function render() {
+    for (const v of ["monitoreo", "informes", "chat"]) { const a = $("#n-" + v); if (v === vista()) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
+    ({ monitoreo: renderMon, informes: renderInf, chat: renderChat })[vista()]();
+  }
+  window.addEventListener("hashchange", render);
+
+  // ---------------------------------------------------------------- Monitoreo
+  const FILTROS = [["emp", "Empresa", n => n.emp], ["ven", "Vendedor", n => n.vendedor], ["cli", "Cliente", n => n.cliente || "(sin dato)"], ["ent", "Entrega", n => n.entrega]];
+  const resumenMs = sel => !sel.length ? "Todos" : sel.length === 1 ? sel[0] : sel.length + " elegidos";
+  function filtradas(excepto) {
+    const q = norm(S.f.q).split(/\s+/).filter(Boolean);
+    return S.nvs.filter(n => {
+      if (S.f.soloSeg && !S.seguidas.has(n.clave)) return false;
+      for (const [k, , fn] of FILTROS) if (k !== excepto && S.f[k].length && !S.f[k].includes(fn(n))) return false;
+      if (q.length) { const t = norm(`nv ${n.nv} ${n.emp} ${n.cliente} ${n.vendedor} ` + n.ren.map(r => r.Codigo + " " + r.Descripcion + " " + r.OC_cliente).join(" ")); if (!q.every(w => t.includes(w))) return false; }
+      return true;
+    });
+  }
+  function msHtml(k, etq, fn) {
+    const ops = [...new Set(filtradas(k).map(fn).concat(S.f[k]))].sort((a, b) => String(a).localeCompare(String(b), "es", { numeric: true })), sel = S.f[k];
+    return `<div class="ms"><span>${etq}</span><details data-ms="${k}"><summary class="${sel.length ? "on" : ""}">${esc(resumenMs(sel))}</summary><div class="mspop">
+      ${ops.length > 8 ? `<input type="search" class="msq" placeholder="Buscar en la lista…" aria-label="Buscar en ${esc(etq)}">` : ""}
+      <div class="msbar"><button type="button" data-msall="${k}">Marcar visibles</button><button type="button" data-msnone="${k}">Ninguno (todos)</button></div>
+      <div class="mslist">${ops.map(o => `<label><input type="checkbox" data-msk="${k}" value="${esc(o)}" ${sel.includes(o) ? "checked" : ""}>${esc(o)}</label>`).join("")}</div></div></details></div>`;
+  }
+  function renderMon() {
+    app.innerHTML = `<section style="display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline"><h2>Elegí las NV que querés seguir</h2>
+        <span class="estado" id="guardado">${esc(estadoGuardado || (S.db ? `Seguís ${S.seguidas.size} NV` : ""))}</span></div>
+      <p class="small mute">Todos los días a las 8:30 llega a <a href="#informes">Informes</a> lo que cambió en las NV marcadas: la NV, sus fórmulas, las SC y OC de sus materiales, las recepciones, los remitos y las facturas.</p>
+      <div class="barra"><label class="q">Buscar<input type="search" id="q" value="${esc(S.f.q)}" placeholder="NV, cliente, código, equipo, OC del cliente…"></label>
+        <span id="filtros" style="display:contents">${FILTROS.map(([k, e, fn]) => msHtml(k, e, fn)).join("")}</span>
+        <label class="chk"><input type="checkbox" id="soloSeg" ${S.f.soloSeg ? "checked" : ""}>Solo las que sigo</label></div>
+      <div class="barra"><button id="segVis">Seguir las visibles</button><button id="noVis">Dejar de seguir las visibles</button><span class="estado" id="cuenta"></span></div>
+      <div id="tabla"></div></section>`;
+    pintarTabla();
+  }
+  function pintarTabla() {
+    const rows = filtradas(), muestra = rows.slice(0, 400);
+    $("#cuenta").textContent = `${rows.length} NV${rows.length > muestra.length ? ` (se muestran ${muestra.length}: filtrá para ver el resto)` : ""} · ${rows.filter(n => S.seguidas.has(n.clave)).length} seguidas`;
+    if (!rows.length) { $("#tabla").innerHTML = `<div class="vacio">Ninguna NV con esos filtros.</div>`; return; }
+    const pEnt = e => `<span class="pill ${e === "Entregada" ? "p-ok" : e === "Entrega parcial" ? "p-warn" : e === "Pendiente" ? "p-info" : "p-bad"}">${esc(e)}</span>`;
+    $("#tabla").innerHTML = `<div class="tbl"><table><thead><tr><th>Seguir</th><th>NV</th><th>Fecha</th><th>Cliente</th><th>Vendedor</th><th>Equipo o artículo</th><th class="n">Renglones</th><th class="n">Con fórmula</th><th>Entrega</th><th>Factura</th></tr></thead><tbody>
+      ${muestra.map(n => { const ab = S.abiertas.has(n.clave), sg = S.seguidas.has(n.clave); return `<tr class="${sg ? "seg" : ""}">
+        <td><input type="checkbox" data-seg="${esc(n.clave)}" ${sg ? "checked" : ""} aria-label="Seguir NV ${esc(n.nv)}" style="width:18px;height:18px"></td>
+        <td><button class="abrir" data-ab="${esc(n.clave)}" aria-expanded="${ab}"><span class="fl" aria-hidden="true">${ab ? "▾" : "▸"}</span><span class="num">${esc(n.emp)} ${esc(n.nv)}</span></button></td>
+        <td class="num">${esc(F(n.fecha))}</td><td>${esc(n.cliente)}</td><td>${esc(n.vendedor)}</td><td>${esc(n.desc)}</td>
+        <td class="n num">${n.ren.length}</td><td class="n num">${n.formulas}</td><td>${pEnt(n.entrega)}</td><td>${n.facturada ? '<span class="pill p-ok">Sí</span>' : '<span class="small mute">—</span>'}</td></tr>
+        ${ab ? `<tr class="det"><td colspan="10">${detalle(n)}</td></tr>` : ""}`; }).join("")}</tbody></table></div>`;
+  }
+  function detalle(n) {
+    const V = vinculos(n), cnt = a => a.reduce((o, x) => (o[x.v] = (o[x.v] || 0) + 1, o), {});
+    const resumenV = a => Object.entries(cnt(a)).map(([k, c]) => `${c} por ${k}`).join(" · ") || "ninguna";
+    const ren = `<div><h3>Renglones de la NV</h3><div class="tbl"><table><thead><tr><th>Código</th><th>Descripción</th><th class="n">Cant.</th><th class="n">Entregado</th><th>Entrega</th><th>Remitos</th><th>Facturas</th></tr></thead><tbody>
+      ${n.ren.map(r => `<tr><td class="num">${esc(r.Codigo)}${r._f ? ' <span class="pill p-info">fórmula</span>' : ""}</td><td>${esc(r.Descripcion)}</td><td class="n num">${Ng(r.Cantidad)}</td><td class="n num">${Ng(r.Entregado)}</td><td class="num">${esc(F(r.Entrega))}</td>
+        <td class="small">${r._rem.map(x => `R ${esc(x.N_remito)} (${esc(F(x.Fecha))})`).join(", ") || "—"}</td><td class="small">${r._fac.map(x => `${esc(x.Comprobante)} ${esc(x.Numero)} (${esc(F(x.Fecha))})`).join(", ") || "—"}</td></tr>`).join("")}</tbody></table></div></div>`;
+    const docs = (titulo, a, cols) => !a.length ? "" : `<div><h3>${titulo}</h3><p class="small mute">Vínculo: ${esc(resumenV(a))}. «Material de la fórmula» es un vínculo posible: el mismo material puede ser de otra obra.</p>
+      <div class="tbl"><table><thead><tr>${cols.map(c => `<th${c[2] ? ' class="n"' : ""}>${c[0]}</th>`).join("")}<th>Vínculo</th></tr></thead><tbody>
+      ${a.slice(0, 80).map(x => `<tr>${cols.map(c => `<td class="${c[2] ? "n " : ""}${c[3] ? "num" : ""}">${c[1](x.r)}</td>`).join("")}<td><span class="pill ${FUERTES.includes(x.v) ? "p-ok" : "p-warn"}">${esc(x.v)}</span></td></tr>`).join("")}</tbody></table></div>${a.length > 80 ? `<p class="small mute">y ${a.length - 80} más.</p>` : ""}</div>`;
+    const sc = docs("Solicitudes de compra vinculadas", V.sc, [["SC", r => esc(r.N_SC), 0, 1], ["Fecha", r => esc(F(r.Fecha)), 0, 1], ["Código", r => esc(r.Codigo), 0, 1], ["Descripción", r => esc(r.Descripcion)], ["Pedido", r => Ng(r.Cant_pedida), 1, 1], ["En OC", r => Ng(r.Cant_en_OC), 1, 1], ["Centro de costo", r => esc(r.Centro_costo)]]);
+    const oc = docs("Órdenes de compra vinculadas", V.oc, [["OC", r => esc(r.N_OC), 0, 1], ["Fecha", r => esc(F(r.Fecha)), 0, 1], ["Proveedor", r => esc(r.Proveedor)], ["Código", r => esc(r.Codigo), 0, 1], ["Descripción", r => esc(r.Descripcion)], ["Cant.", r => Ng(r.Cantidad), 1, 1], ["Recibido", r => Ng(r.Recibido), 1, 1], ["Entrega", r => esc(F(r.Entrega)), 0, 1], ["Recepciones", r => (V.recep.get(r.Id_renglon) || []).map(x => `R ${esc(x.N_remito)} (${esc(F(x.Fecha))})`).join(", ") || "—"]]);
+    return `<div class="det-grid"><p class="small">Fórmulas: ${V.productos ? `${n.formulas} renglón(es) con fórmula, ${V.comp} materiales` : "sin fórmula"}${V.ops.length ? ` · OP ${esc(V.ops.join(", "))}` : ""} · SC vinculadas: ${V.sc.length} · OC vinculadas: ${V.oc.length}</p>${ren}${sc}${oc}${!V.sc.length && !V.oc.length ? '<p class="small mute">No se encontraron SC ni OC vinculadas a esta NV (ni por centro de costo, comentario, OP o materiales de la fórmula).</p>' : ""}</div>`;
+  }
+  // eventos de Monitoreo
+  app.addEventListener("input", e => {
+    const el = e.target;
+    if (el.id === "q") { S.f.q = el.value; clearTimeout(S.tq); S.tq = setTimeout(() => { pintarTabla(); repintarFiltros(); }, 150); }
+    else if (el.classList.contains("msq")) { const t = norm(el.value); el.closest("details").querySelectorAll(".mslist label").forEach(l => { l.hidden = !!t && !norm(l.textContent).includes(t); }); }
+  });
+  app.addEventListener("change", e => {
+    const el = e.target;
+    if (el.dataset.msk) msAplicar(el.closest("details"));
+    else if (el.id === "soloSeg") { S.f.soloSeg = el.checked; pintarTabla(); repintarFiltros(); }
+    else if (el.dataset.seg) { const k = el.dataset.seg; if (el.checked) S.seguidas.add(k); else S.seguidas.delete(k); el.closest("tr").classList.toggle("seg", el.checked); guardar(); pintarCuenta(); }
+  });
+  const pintarCuenta = () => { const rows = filtradas(); const c = $("#cuenta"); if (c) c.textContent = c.textContent.replace(/· \d+ seguidas$/, `· ${rows.filter(n => S.seguidas.has(n.clave)).length} seguidas`); };
+  function msAplicar(det) {
+    const k = det.dataset.ms; S.f[k] = [...det.querySelectorAll("input[data-msk]:checked")].map(x => x.value);
+    const sm = det.querySelector("summary"); sm.textContent = resumenMs(S.f[k]); sm.classList.toggle("on", S.f[k].length > 0);
+    pintarTabla();
+  }
+  function repintarFiltros() { const f = $("#filtros"); if (f && !f.querySelector("details[open]")) f.innerHTML = FILTROS.map(([k, e, fn]) => msHtml(k, e, fn)).join(""); }
+  app.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.msall !== undefined || b.dataset.msnone !== undefined) {
+      const det = b.closest("details"), todas = b.dataset.msall !== undefined;
+      det.querySelectorAll(".mslist label").forEach(l => { const c = l.querySelector("input"); if (todas) { if (!l.hidden) c.checked = true; } else c.checked = false; });
+      msAplicar(det);
+    } else if (b.dataset.ab) { const k = b.dataset.ab; S.abiertas.has(k) ? S.abiertas.delete(k) : S.abiertas.add(k); pintarTabla(); }
+    else if (b.id === "segVis" || b.id === "noVis") { for (const n of filtradas()) b.id === "segVis" ? S.seguidas.add(n.clave) : S.seguidas.delete(n.clave); guardar(); pintarTabla(); }
+    else if (b.dataset.inf) { S.infSel = b.dataset.inf; renderInf(); }
+    else if (b.dataset.sug) { $("#preg").value = b.dataset.sug; preguntar(); }
+    else if (b.id === "enviar") preguntar();
+    else if (b.id === "parar") S.ctl?.abort();
+    else if (b.id === "limpiarChat") { S.turnos = []; renderChat(); }
+  });
+  document.addEventListener("click", e => { document.querySelectorAll(".ms details[open]").forEach(d => { if (!d.contains(e.target)) { d.open = false; repintarFiltros(); } }); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll(".ms details[open]").forEach(d => { d.open = false; d.querySelector("summary").focus(); }); });
+  app.addEventListener("toggle", e => { const d = e.target; if (d.matches?.(".ms details") && d.open) { document.querySelectorAll(".ms details[open]").forEach(o => { if (o !== d) o.open = false; }); d.querySelector(".msq")?.focus(); } }, true);
+
+  // ---------------------------------------------------------------- Informes (los escribe la tarea diaria de las 8:30)
+  function renderInf() {
+    if (!S.db) { app.innerHTML = `<div class="vacio"><b>Los informes se ven desde claude.ai.</b><span>Esta vista no tiene acceso a la base de la página.</span></div>`; return; }
+    if (!S.informes.length) { app.innerHTML = `<div class="vacio"><b>Todavía no hay informes.</b><span>Todos los días a las 8:30 llega uno con lo que cambió en las NV que seguís (desde la segunda lectura del sistema). Marcalas en <a href="#monitoreo">Monitoreo</a>.</span></div>`; return; }
+    const sel = S.informes.find(i => i.id === S.infSel) || S.informes[0];
+    const pN = n => n === "atencion" ? '<span class="pill p-warn">Mirar hoy</span>' : '<span class="pill p-info">Novedad</span>';
+    app.innerHTML = `<section style="display:flex;flex-direction:column;gap:12px"><h2>Informes diarios</h2>
+      <div class="inf-lista" role="group" aria-label="Fecha del informe">${S.informes.slice(0, 30).map(i => `<button data-inf="${esc(i.id)}" aria-pressed="${i.id === sel.id}">${esc(F(i.fecha))}</button>`).join("")}</div>
+      <article class="inf"><div><h2>Informe del ${esc(F(sel.fecha))}</h2><p class="small mute">Lectura del sistema del ${esc(sel.leido || "")}, comparada con la del ${esc(sel.anterior || "")}.</p></div>
+        ${sel.texto ? `<p style="white-space:pre-wrap">${esc(sel.texto)}</p>` : ""}<p><b>${esc(sel.resumen || "")}</b></p>
+        ${(sel.nvs || []).filter(x => (x.items || []).length).map(x => `<div class="inf-nv"><h3 style="margin:0;font-size:15px">${esc(x.titulo)} <span class="small mute">· ${esc(x.vendedor || "")}</span></h3>
+          <ul>${x.items.map(i => `<li>${pN(i.nivel)}<span class="pill ${i.vinculo && !FUERTES.includes(i.vinculo) ? "p-warn" : "p-ok"}" title="${esc(i.vinculo ? "Vínculo: " + i.vinculo : "")}">${esc(i.tipo)}</span><span class="t">${esc(i.texto)}${i.vinculo && !FUERTES.includes(i.vinculo) ? ' <span class="small mute">(vínculo posible: material de la fórmula)</span>' : ""}</span></li>`).join("")}</ul></div>`).join("")}
+        ${(sel.nvs || []).some(x => !(x.items || []).length) ? `<p class="small mute">Sin novedades: ${esc(sel.nvs.filter(x => !(x.items || []).length).map(x => x.emp + " " + x.nv).join(", "))}.</p>` : ""}
+      </article></section>`;
+  }
+
+  // ---------------------------------------------------------------- Chat (Claude con la cuenta de quien mira; consulta los datos con herramientas)
+  const lim = (a, n = 60) => ({ total: a.length, filas: a.slice(0, n) });
+  const nvPorClave = (emp, nv) => idxNV.get(String(emp || "").toUpperCase() + "|" + nv0(nv));
+  const coincide = (t, q) => { const ws = norm(q).split(/\s+/).filter(Boolean); const s = norm(t); return ws.every(w => s.includes(w)); };
+  const empsDe = e => e ? [String(e).toUpperCase()].filter(x => EMPS.includes(x)) : EMPS;
+  const HERR = [
+    { name: "buscar_nv", description: "Busca notas de venta (NV) por texto (cliente, equipo, código, OC del cliente), vendedor, cliente, empresa (ITT o TAVAL) y fechas. Devuelve NV con fecha, cliente, vendedor, estado de entrega y si está facturada.",
+      inputSchema: { type: "object", properties: { texto: { type: "string" }, vendedor: { type: "string" }, cliente: { type: "string" }, empresa: { type: "string" }, desde: { type: "string", description: "AAAA-MM-DD" }, hasta: { type: "string" }, solo_seguidas: { type: "boolean" } } },
+      execute: i => lim(S.nvs.filter(n => (!i.empresa || n.emp === String(i.empresa).toUpperCase()) && (!i.vendedor || coincide(n.vendedor, i.vendedor)) && (!i.cliente || coincide(n.cliente, i.cliente))
+        && (!i.texto || coincide(`nv ${n.nv} ${n.cliente} ${n.vendedor} ` + n.ren.map(r => r.Codigo + " " + r.Descripcion + " " + r.OC_cliente).join(" "), i.texto)) && (!i.desde || n.fecha >= i.desde) && (!i.hasta || n.fecha <= i.hasta) && (!i.solo_seguidas || S.seguidas.has(n.clave)))
+        .map(n => ({ empresa: n.emp, nv: n.nv, fecha: n.fecha, cliente: n.cliente, vendedor: n.vendedor, equipo: n.desc, renglones: n.ren.length, entrega: n.entrega, facturada: n.facturada, seguida: S.seguidas.has(n.clave) }))) },
+    { name: "detalle_nv", description: "Todo lo de una NV: renglones (cantidad, precio, entrega, entregado, remitos, facturas), fórmulas y las SC y OC vinculadas con su vínculo (centro de costo, comentario, OP, SC o material de la fórmula, que es solo posible).",
+      inputSchema: { type: "object", properties: { empresa: { type: "string" }, nv: { type: "string" } }, required: ["empresa", "nv"] },
+      execute: i => { const n = nvPorClave(i.empresa, i.nv); if (!n) throw new Error("No existe esa NV en los datos leídos (ventas de los últimos 24 meses)"); const V = vinculos(n);
+        return { empresa: n.emp, nv: n.nv, fecha: n.fecha, cliente: n.cliente, vendedor: n.vendedor, entrega: n.entrega,
+          renglones: n.ren.map(r => ({ codigo: r.Codigo, descripcion: r.Descripcion, cantidad: r.Cantidad, precio: r.Precio, importe: r.Importe, moneda: r.Moneda, entrega: r.Entrega, entregado: r.Entregado, con_formula: r._f, remitos: r._rem.map(x => x.N_remito + " " + x.Fecha), facturas: r._fac.map(x => x.Comprobante + " " + x.Numero + " " + x.Fecha) })),
+          materiales_formula: V.comp, ops: V.ops,
+          sc: V.sc.slice(0, 40).map(x => ({ sc: x.r.N_SC, fecha: x.r.Fecha, codigo: x.r.Codigo, descripcion: x.r.Descripcion, pedido: x.r.Cant_pedida, en_oc: x.r.Cant_en_OC, vinculo: x.v })), sc_total: V.sc.length,
+          oc: V.oc.slice(0, 40).map(x => ({ oc: x.r.N_OC, fecha: x.r.Fecha, proveedor: x.r.Proveedor, codigo: x.r.Codigo, descripcion: x.r.Descripcion, cantidad: x.r.Cantidad, recibido: x.r.Recibido, entrega: x.r.Entrega, importe: x.r.Importe, moneda: x.r.Moneda, vinculo: x.v })), oc_total: V.oc.length }; } },
+    { name: "buscar_compras", description: "Busca renglones de órdenes de compra (OC) o solicitudes (SC) por texto (código, descripción, comentario), proveedor, número, empresa y fechas; con pendientes=true solo OC con cantidad sin recibir. Devuelve hasta 60 renglones y el total.",
+      inputSchema: { type: "object", properties: { tipo: { type: "string", enum: ["OC", "SC"] }, texto: { type: "string" }, proveedor: { type: "string" }, numero: { type: "string" }, empresa: { type: "string" }, desde: { type: "string" }, hasta: { type: "string" }, pendientes: { type: "boolean" } }, required: ["tipo"] },
+      execute: i => { const oc = String(i.tipo).toUpperCase() !== "SC", out = [];
+        for (const emp of empsDe(i.empresa)) for (const r of tabla(emp, oc ? "oc" : "sc")) {
+          if (i.numero && nv0(oc ? r.N_OC : r.N_SC) !== nv0(i.numero)) continue;
+          if (i.proveedor && !coincide(r.Proveedor || "", i.proveedor)) continue;
+          if (i.texto && !coincide(`${r.Codigo} ${r.Descripcion} ${r.Comentario} ${r.Comentario_renglon || ""} ${r.Centro_costo}`, i.texto)) continue;
+          if ((i.desde && r.Fecha < i.desde) || (i.hasta && r.Fecha > i.hasta)) continue;
+          if (oc && i.pendientes && !((+r.Cantidad || 0) > (+r.Recibido || 0) && r.Final !== "1")) continue;
+          out.push(oc ? { empresa: emp, oc: r.N_OC, fecha: r.Fecha, proveedor: r.Proveedor, codigo: r.Codigo, descripcion: r.Descripcion, cantidad: r.Cantidad, recibido: r.Recibido, entrega: r.Entrega, precio: r.Precio, importe: r.Importe, moneda: r.Moneda, centro_costo: r.Centro_costo, comentario: r.Comentario }
+            : { empresa: emp, sc: r.N_SC, fecha: r.Fecha, codigo: r.Codigo, descripcion: r.Descripcion, pedido: r.Cant_pedida, autorizado: r.Cant_autorizada, en_oc: r.Cant_en_OC, limite: r.Fecha_limite, centro_costo: r.Centro_costo, comentario: r.Comentario });
+        }
+        return lim(out.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)))); } },
+    { name: "precio_articulo", description: "Últimos 3 precios de compra de un artículo (por código o descripción): fecha, OC, proveedor, cantidad, importe y moneda (sin IVA).",
+      inputSchema: { type: "object", properties: { texto: { type: "string" }, empresa: { type: "string" } }, required: ["texto"] },
+      execute: i => { const out = []; for (const emp of empsDe(i.empresa)) for (const r of tabla(emp, "pr")) if (r.Codigo.toUpperCase() === String(i.texto).toUpperCase() || coincide(r.Codigo + " " + r.Descripcion, i.texto)) out.push({ empresa: emp, codigo: r.Codigo, descripcion: r.Descripcion, fecha: r.Fecha, oc: r.N_OC, proveedor: r.Proveedor, cantidad: r.Cantidad, importe: r.Importe, moneda: r.Moneda, unidad: r.Unidad, orden: r.Orden });
+        return lim(out.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))), 40); } },
+    { name: "ventas_agrupadas", description: "Suma las ventas (renglones de NV) agrupadas por vendedor, cliente, mes o empresa, separando por moneda. Filtros opcionales: empresa, vendedor, cliente, desde, hasta.",
+      inputSchema: { type: "object", properties: { por: { type: "string", enum: ["vendedor", "cliente", "mes", "empresa"] }, empresa: { type: "string" }, vendedor: { type: "string" }, cliente: { type: "string" }, desde: { type: "string" }, hasta: { type: "string" } }, required: ["por"] },
+      execute: i => { const g = new Map();
+        for (const n of S.nvs) { if ((i.empresa && n.emp !== String(i.empresa).toUpperCase()) || (i.vendedor && !coincide(n.vendedor, i.vendedor)) || (i.cliente && !coincide(n.cliente, i.cliente)) || (i.desde && n.fecha < i.desde) || (i.hasta && n.fecha > i.hasta)) continue;
+          for (const r of n.ren) { const k = ({ vendedor: n.vendedor, cliente: n.cliente, mes: String(n.fecha).slice(0, 7), empresa: n.emp })[i.por] + " · " + (r.Moneda || "sin moneda");
+            const x = g.get(k) || g.set(k, { grupo: k, importe: 0, renglones: 0, nvs: new Set() }).get(k); x.importe += +r.Importe || 0; x.renglones++; x.nvs.add(n.clave); } }
+        return [...g.values()].map(x => ({ grupo: x.grupo, importe: Math.round(x.importe * 100) / 100, renglones: x.renglones, nv: x.nvs.size })).sort((a, b) => b.importe - a.importe).slice(0, 80); } },
+    { name: "informes_recientes", description: "Los informes diarios de cambios de las NV seguidas (los últimos 7, o el de una fecha AAAA-MM-DD).",
+      inputSchema: { type: "object", properties: { fecha: { type: "string" } } },
+      execute: i => (i.fecha ? S.informes.filter(x => x.fecha === i.fecha) : S.informes.slice(0, 7)).map(x => ({ fecha: x.fecha, resumen: x.resumen, nvs: (x.nvs || []).map(n => ({ nv: n.titulo, novedades: (n.items || []).map(t => t.texto) })) })) },
+  ];
+  const REGLAS = () => `Sos el asistente de seguimiento de ITT S.A. (fabricante de equipos para oil & gas, Quilmes) y de Taval (válvulas), empresas del mismo grupo. Respondé en español rioplatense, corto y concreto.
+Tenés herramientas que consultan los datos leídos del sistema de gestión el ${S.D.leido}: notas de venta (NV) de los últimos 24 meses, solicitudes (SC) y órdenes de compra (OC) de los últimos 12, recepciones, remitos y facturas a clientes, fórmulas de los equipos y últimos precios de compra. Usalas siempre: no inventes ni supongas datos; si algo no está en los datos, decilo.
+El usuario sigue ${S.seguidas.size} NV (${[...S.seguidas].slice(0, 40).join(", ") || "ninguna"}).
+Formato: fechas DD-MM-AAAA; números con punto de miles y coma decimal (1.234,56); importes sin IVA y siempre con su moneda (no sumes monedas distintas). Las SC y OC con vínculo «material de la fórmula» son solo posibles: aclaralo. Citá los números de NV, SC, OC y remito que uses.`;
+  function renderChat() {
+    if (!S.sample) { app.innerHTML = `<div class="vacio"><b>El chat funciona dentro de claude.ai.</b><span>Abrí la página desde claude.ai para preguntarle a Claude sobre los datos.</span></div>`; return; }
+    app.innerHTML = `<section class="chat"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline"><h2>Preguntale a Claude</h2><button id="limpiarChat">Conversación nueva</button></div>
+      <p class="small mute">Consulta los datos del sistema al ${esc(S.D.leido)} con tu cuenta de Claude. Cada pregunta usa tu límite de uso.</p>
+      <div class="msgs" id="msgs">${S.turnos.map(t => `<div class="msg ${t.role === "user" ? "u" : "a"}">${esc(t.content)}</div>`).join("") || `<div class="sug">${["¿Qué OC tiene pendientes de recibir la NV 471 de ITT?", "¿Cuánto vendió cada vendedor este año, por moneda?", "¿Cuál fue el último precio de compra de una brida WN 4\" 300?", "¿Qué NV de Taval están pendientes de entrega?"].map(s => `<button data-sug="${esc(s)}">${esc(s)}</button>`).join("")}</div>`}</div>
+      <label for="preg" class="small mute">Tu pregunta</label><textarea id="preg" placeholder="Por ejemplo: ¿qué SC de la NV 501 todavía no tienen OC?"></textarea>
+      <div class="barra"><button class="prim" id="enviar">Preguntar</button><button id="parar" hidden>Detener</button><span class="estado" id="chatEstado"></span></div></section>`;
+    $("#preg").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) preguntar(); });
+  }
+  const ERR = { not_granted: "No se dio permiso para usar Claude en esta página.", rate_limited: "Se llegó al límite de uso por ahora: probá en unos minutos.", cancelled: "Detenido.", prompt_too_large: "La conversación quedó muy larga: empezá una nueva.", tools_unavailable: "Claude no puede usar las herramientas de la página en esta vista." };
+  async function preguntar() {
+    const box = $("#preg"), q = box.value.trim(); if (!q || S.ocupado) return;
+    S.ocupado = true; box.value = ""; S.turnos.push({ role: "user", content: q });
+    const msgs = $("#msgs"); if (msgs.querySelector(".sug")) msgs.innerHTML = "";
+    msgs.insertAdjacentHTML("beforeend", `<div class="msg u">${esc(q)}</div><div class="msg t" id="traza"></div><div class="msg a" id="resp">Pensando…</div>`);
+    $("#enviar").disabled = true; $("#parar").hidden = false; S.ctl = new AbortController();
+    const traza = $("#traza"), resp = $("#resp"), conTraza = HERR.map(h => ({ ...h, execute: (i, c) => { traza.textContent = "Consultando: " + h.name.replace(/_/g, " ") + "…"; return h.execute(i, c); } }));
+    try {
+      let hist = S.turnos.slice(-12); while (hist.length && hist[0].role !== "user") hist = hist.slice(1);
+      const { text } = await S.sample([{ role: "user", content: REGLAS() }, { role: "assistant", content: "Entendido." }, ...hist], { tools: conTraza, cache: false, signal: S.ctl.signal, onText: ({ text }) => { resp.textContent = text; } });
+      resp.textContent = text; S.turnos.push({ role: "assistant", content: text });
+    } catch (e) { resp.textContent = (e.text ? e.text + "\n\n" : "") + (ERR[e.code] || "No se pudo responder (" + (e.code || "error") + ")."); S.turnos.pop(); }
+    finally { traza.remove(); resp.removeAttribute("id"); S.ocupado = false; $("#enviar").disabled = false; $("#parar").hidden = true; }
+  }
+
+  render();
+})();
+</script>
