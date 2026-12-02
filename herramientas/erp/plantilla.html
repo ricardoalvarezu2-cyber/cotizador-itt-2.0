@@ -934,7 +934,9 @@ if (typeof module !== 'undefined') module.exports = Cruce;
     }, { cot: vCot });
     if (V.equ) R.equ = V.equ;
     if (V.form) R.form = V.form;
-    if (st.comNV && st.comNV.length) R.comnv = { nombre: 'Comisiones por NV', rows: st.comNV,
+    // Pestañas de comisiones ocultas en esta planilla (Matías, 02-12-2026); siguen en el Seguimiento de NV.
+    const COMIS = false;
+    if (COMIS && st.comNV && st.comNV.length) R.comnv = { nombre: 'Comisiones por NV', rows: st.comNV,
       cols: E1(n => n.emp).concat([['NV', n => n.nv, 'num'], ['Fecha NV', n => n.fecha, 'num'], ['Cliente', n => n.cliente, 'wide'], ['Usuario', n => n.usuario], ['% tabla', n => n.pct == null ? '' : $$(n.pct) + ' %', 'num'],
         ['Venta US$ s/IVA', n => U(n.venta) + (n.sinUSD ? ' (+' + n.sinUSD + ' sin cotización)' : ''), 'num'], ['Comisión total', n => U(n.comT), 'num'],
         ['Facturado US$', n => U(n.fact), 'num'], ['Avance', n => n.avance == null ? '' : $$(n.avance) + ' %', 'num'], ['Comisión facturada', n => U(n.comF), 'num'], ['Comisión cobrada', n => U(n.comC), 'num'], ['Comisión por facturar', n => U(n.pend), 'num'],
@@ -944,7 +946,7 @@ if (typeof module !== 'undefined') module.exports = Cruce;
       excel: () => ({ enc: ['Empresa', 'NV', 'Fecha NV', 'Cliente', 'Usuario', '% tabla', 'Venta US$ s/IVA', 'Comisión total US$', 'Facturado US$', 'Avance %', 'Comisión facturada US$', 'Comisión cobrada US$', 'Comisión por facturar US$', 'Facturación', 'Cobro', 'Facturas'],
         filas: n => [n.emp || '', +n.nv, n.fecha, n.cliente, n.usuario, n.pct, n.venta, n.comT, n.fact, n.avance, n.comF, n.comC, n.pend, n.estado, n.cobro, n.facturas.join(', ')],
         anchos: [9, 7, 11, 32, 22, 8, 14, 14, 14, 9, 15, 15, 15, 16, 16, 30], color: [12] }) };
-    if (st.comis && st.comis.length) R.com = { nombre: 'Comisiones por factura', rows: st.comis,
+    if (COMIS && st.comis && st.comis.length) R.com = { nombre: 'Comisiones por factura', rows: st.comis,
       cols: E1(c => c.emp).concat([['Fecha', c => c.fecha, 'num'], ['Comprobante', c => c.comp], ['Número', c => c.num, 'num'], ['NV', c => c.nv || ''], ['Cliente', c => c.cliente, 'wide'], ['Usuario', c => c.usuario],
         ['% aplicado', c => c.pct == null ? '' : $$(c.pct) + ' %', 'num'], ['% tabla', c => c.pctTabla == null ? '' : $$(c.pctTabla) + ' %', 'num'],
         ['Base US$ s/IVA', c => U(c.base), 'num'], ['Comisión US$', c => U(c.com), 'num'], ['Comisión $', c => '$ ' + $$(c.comPes), 'num'], ['Cobro', c => c.cobro, 'tag'], ['Último cobro', c => c.ultCobro || '', 'num'], ['Comisión cobrada US$', c => U(c.comCob), 'num'], ['Control', c => c.control, 'tag']]),
