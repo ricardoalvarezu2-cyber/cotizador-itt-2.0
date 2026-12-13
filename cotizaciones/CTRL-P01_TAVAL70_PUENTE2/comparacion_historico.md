@@ -41,15 +41,15 @@ Generado por `herramientas/comparar_historico.py` con `cotizacion_auto.json`. Co
 | Rubro | Real | Cotizador | Dif. |
 |---|---|---|---|
 | soldadura | 7.200,00 | 4.015,09 | -44% |
-| radiografía y END | 2.428,00 | 2.655,50 | +9% |
+| radiografía y END | 2.428,00 | 2.651,63 | +9% |
 | granallado y pintura | 2.370,00 | 1.993,45 | -16% |
 | prueba hidráulica | 0,00 | 468,00 | — |
 | ingeniería, calidad y montaje | 1.818,00 | 810,40 | -55% |
 | otros | 0,00 | 3.150,00 | — |
 
-**MO y servicios: real USD 13.816,00 · cotizador USD 13.092,44 (-5%).**
+**MO y servicios: real USD 13.816,00 · cotizador USD 13.088,57 (-5%).**
 
 ## Total por puente
 
-Real USD 68.559,60 · cotizador USD 42.090,06 (-39%) antes de completar lo que el cotizador marca para revisar.
+Real USD 68.559,60 · cotizador USD 42.086,19 (-39%) antes de completar lo que el cotizador marca para revisar.
 

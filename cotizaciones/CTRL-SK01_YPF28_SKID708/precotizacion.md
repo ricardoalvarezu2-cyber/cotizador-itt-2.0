@@ -1,7 +1,7 @@
 # Precotización automática — CTRL-SK01
 
 Generada por `herramientas/precotizar.py`, sin IA. **Borrador: revisar los SIMILAR, SIN PRECIO, estimados y ⚠ antes de usarla.**
-**Resumen:** materiales USD 39.462,56 por equipo · soldadura y servicios calculados USD 19.511,19 · 19 similares (2, 2b, 3, 6, 8, 10, 11, 12, 13, 17, 19, 20, 21, 22, 23, 24, 28, 30, 31) · 2 sin precio (4, 14).
+**Resumen:** materiales USD 39.462,56 por equipo · soldadura y servicios calculados USD 19.514,14 · 19 similares (2, 2b, 3, 6, 8, 10, 11, 12, 13, 17, 19, 20, 21, 22, 23, 24, 28, 30, 31) · 2 sin precio (4, 14).
 
 
 ## 1. Materiales
@@ -62,7 +62,7 @@ Generada por `herramientas/precotizar.py`, sin IA. **Borrador: revisar los SIMIL
 - **Pintura:** 66,12 m² (caños y niples 4,6 + bridas, accesorios y válvulas (largo equivalente) 36,0 + estructura 25,5) × USD 50,00/m² (Granallado y pintura Piping - Incluye materiales, criterio ITT ($50/m2 incluye m, 2026-08-14) = USD 3.306,05.
 - **Fabricación de la estructura:** 850 kg × USD 1,9/kg (Mano de obra estructura (tercero Ledesma), 2024-09) = USD 1.615,00.
 - **Prueba hidráulica:** 8 h × USD 13,00/h (Prueba hidráulica - manifold FA0032 1.2, 2026-03-10) = USD 104,00 · volumen interior de caños y niples 361,7 l.
-- **Radiografía 100% y tintas:** 122 placas chicas + 25 grandes + 3,83 servicio(s) de RX + 0,67 de LP por equipo = USD 2.753,00 (Servicio de radiografia DB NDT (2026-08; PAMPA ENERGIA/5 y /7, hoja ENOD (Lista DB NDT))).
+- **Radiografía 100% y tintas:** 122 placas chicas + 25 grandes + 3,83 servicio(s) de RX + 0,67 de LP por equipo = USD 2.755,95 (Servicio de radiografia DB NDT (2026-11; fuentes_originales/listas_vendedor/2026-12-13/dbndt_cotizacion_sn_2026-11-16.pdf)).
   Con las tarifas de Antonelli (11-2025) serían USD 4.535,00: confirmar el proveedor de END con el cliente o la zona.
 
 ### Horas de ingeniería, calidad y montaje (estimadas: skid, 16", 6 u, materiales USD 39.463 por unidad)

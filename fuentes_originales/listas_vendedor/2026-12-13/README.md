@@ -16,4 +16,4 @@ Precios (sin IVA), pasados a USD con el promedio BNA venta de nov-2026 (1.585,17
 | Placa radiográfica larga | 12.000,00 | 7,57 |
 
 Nota del documento: de 2" a 6" lleva 3 placas cortas; de 8" a 12", 3 placas largas; de 14" a 18", 4 placas largas.
-No dice qué abarca un "servicio" ni la medida de las placas. `precotizar.py` sigue usando las tarifas de Antonelli (`tarifas.csv`): cambiarlo es decisión de Matías.
+Criterio de uso: skill `cotizar-skids-equipos` §4 (servicio por jornada, 40 juntas radiografiadas por jornada, LP 1 jornada por equipo). Cargado también en `conocimiento/costos/tarifas.csv` (DB NDT 2026-11), que es lo que usa `precotizar.py`.

@@ -45,14 +45,14 @@ Generado por `herramientas/comparar_historico.py` con `cotizacion_auto.json`. Co
 | Rubro | Real | Cotizador | Dif. |
 |---|---|---|---|
 | soldadura | 10.700,00 | 7.296,54 | -32% |
-| radiografía y END | 5.000,00 | 2.753,00 | -45% |
+| radiografía y END | 5.000,00 | 2.755,95 | -45% |
 | granallado y pintura | 2.360,00 | 3.306,05 | +40% |
 | ingeniería, calidad y montaje | 4.117,50 | 4.540,60 | +10% |
 | otros | 3.009,20 | 1.615,00 | -46% |
 
-**MO y servicios: real USD 25.186,70 · cotizador USD 19.511,19 (-23%).**
+**MO y servicios: real USD 25.186,70 · cotizador USD 19.514,14 (-23%).**
 
 ## Total por skid
 
-Real USD 85.995,15 · cotizador USD 58.973,75 (-31%) antes de completar lo que el cotizador marca para revisar.
+Real USD 85.995,15 · cotizador USD 58.976,70 (-31%) antes de completar lo que el cotizador marca para revisar.
 

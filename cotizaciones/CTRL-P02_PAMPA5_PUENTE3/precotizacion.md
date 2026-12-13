@@ -1,7 +1,7 @@
 # Precotización automática — CTRL-P02
 
 Generada por `herramientas/precotizar.py`, sin IA. **Borrador: revisar los SIMILAR, SIN PRECIO, estimados y ⚠ antes de usarla.**
-**Resumen:** materiales USD 4.902,88 por equipo · soldadura y servicios calculados USD 4.002,94 · 19 similares (1, 2, 4, 8, 9, 11, 12, 14, 15, 16, 17, 19, 23, 24, 33, 37, 38, 39, 40) · 1 sin precio (6).
+**Resumen:** materiales USD 4.902,88 por equipo · soldadura y servicios calculados USD 3.354,58 · 19 similares (1, 2, 4, 8, 9, 11, 12, 14, 15, 16, 17, 19, 23, 24, 33, 37, 38, 39, 40) · 1 sin precio (6).
 
 
 ## 1. Materiales
@@ -78,7 +78,7 @@ Generada por `herramientas/precotizar.py`, sin IA. **Borrador: revisar los SIMIL
 
 - **Pintura:** 3,69 m² (caños y niples 2,1 + bridas, accesorios y válvulas (largo equivalente) 1,6) × USD 50,00/m² (Granallado y pintura piping (incluye materiales), criterio ITT, 2026-10-10) = USD 184,50.
 - **Prueba hidráulica:** 4 h × USD 13,00/h (Prueba hidráulica - manifold FA0032 1.2, 2026-03-10) = USD 52,00 · volumen interior de caños y niples 33,9 l.
-- **Radiografía 100% y tintas:** 49 placas chicas + 0 grandes + 1,30 servicio(s) de RX + 0,60 de LP por equipo = USD 1.666,00 (Servicio de radiografía (Antonelli) (2025-11; antonelli_end_2025-11)).
+- **Radiografía 100% y tintas:** 49 placas chicas + 0 grandes + 1,30 servicio(s) de RX + 0,60 de LP por equipo = USD 1.017,64 (Servicio de radiografia DB NDT (2026-11; fuentes_originales/listas_vendedor/2026-12-13/dbndt_cotizacion_sn_2026-11-16.pdf)).
   Con las tarifas de Antonelli (11-2025) serían USD 1.666,00: confirmar el proveedor de END con el cliente o la zona.
 
 ### Horas de ingeniería, calidad y montaje (estimadas: puente, 3", 10 u, materiales USD 4.903 por unidad)
