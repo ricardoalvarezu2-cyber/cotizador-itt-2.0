@@ -62,12 +62,14 @@ def uno(servicio, **filtro):
     return xs[0]
 
 
-# 1. Antonelli (NDT, 03/11/2025): radiografía USD 490 sin IVA, con TC explícito
+# 1. Radiografía: el último precio es DB NDT (16/11/2026, $ 670.000 sin IVA / BNA nov-2026 1.585,17 = 422,67),
+#    más nuevo que Antonelli (03/11/2025, USD 490 con TC explícito), que queda en el historial (Drive 13-12-2026)
 r = uno("Radiografía (servicio)")
-igual("Antonelli RX precio", float(r["ultimo_precio_usd"]), 490)
-igual("Antonelli RX fecha", r["fecha_ultimo_precio"], "2025-11-03")
-igual("Antonelli RX unidad", r["unidad_tarifa"], "USD/servicio")
-igual("Antonelli RX proveedor", "Antonelli" in r["proveedor"], True)
+igual("RX último precio DB NDT", float(r["ultimo_precio_usd"]), 422.67, 0.01)
+igual("RX fecha", r["fecha_ultimo_precio"], "2026-11-16")
+igual("RX unidad", r["unidad_tarifa"], "USD/servicio")
+igual("RX proveedor", "DB NDT" in r["proveedor"], True)
+igual("RX rango incluye Antonelli 490", float(r["precio_max_usd"]) >= 490, True)
 # 2. Cepo: el modelo MO Master (28 USD/pulg, 28/05/2024) no dice TC -> ESTIMADO llevado a dólar blue (decisión 28/10/2026):
 #    28 × oficial ÷ blue de may-2024 (904,79 ÷ 1.125,48)
 r = uno("Soldadura piping (valor del modelo MO Master)")

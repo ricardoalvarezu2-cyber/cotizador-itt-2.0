@@ -282,6 +282,8 @@ Decidido (Matías, 29-10-2026): manda el repositorio; la biblioteca se alimenta 
 
 **Descartado por ahora** (decisión de Matías, 28/10/2026): escalas UOM, tasa de interés / costo financiero, plazos de pintura y END, reporte de compras 2021–2024 en pesos (además cae en el período con cepo).
 
+**Drive 13-12-2026: presupuesto DB NDT (16-11-2026).** Entraron 4 precios de END al catálogo de servicios (sin IVA, pesos a USD con BNA nov-2026 1.585,17): LP 264,96/servicio, RX 422,67/servicio (pasan a ser el último precio, antes Antonelli 490), placa corta 6,31 y larga 7,57 (medida no informada). `indices_ajuste.csv` llega solo a oct-2026 (falta IPC nov): los precios en pesos de noviembre se convertirían con el dólar de octubre, por eso estos se cargaron ya en USD con el de noviembre. **A decidir (Matías):** si `precotizar.py` pasa a usar DB NDT en vez de Antonelli (`tarifas.csv`) para RX, LP y placas, y la regla de placas por diámetro que trae DB NDT (2"-6": 3 cortas; 8"-12": 3 largas; 14"-18": 4 largas). `test_catalogo_servicios.py` actualizado (RX = DB NDT).
+
 ## 5. Cómo seguir en un chat nuevo
 
 1. Leer `CLAUDE.md`, este archivo y `conocimiento/RESUMEN.md`.
